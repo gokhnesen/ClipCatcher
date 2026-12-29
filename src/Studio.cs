@@ -223,8 +223,9 @@ class Film : ListBox
         rect.Inflate(0, -3);
         bool active = (e.State & DrawItemState.Selected) != 0;
         Tile.Box(g, rect, RowColor(active), 16);
-        int h = rect.Height - 16, w = h * 16 / 9, x = w + 23;
-        var r = new Rectangle(8, rect.Y + 8, w, h);
+        int h = Math.Min(110, rect.Height - 16), w = h * 16 / 9, x = w + 23;
+        int center = rect.Y + (rect.Height - h) / 2;
+        var r = new Rectangle(8, center, w, h);
         if (frames[e.Index] != null)
             g.DrawImage(frames[e.Index], r);
         else
@@ -232,11 +233,11 @@ class Film : ListBox
         var title = System.Text.RegularExpressions.Regex.IsMatch(f.Name, @"^(Klip|Clip)-\d{8}-\d{6}-\d{3}\.mp4$")
                         ? f.LastWriteTime.ToString("dd MMM yyyy   •   HH:mm:ss")
                         : Path.GetFileNameWithoutExtension(f.Name);
-        TextRenderer.DrawText(g, title, Font, new Rectangle(x, rect.Y + 12, rect.Width - x - 56, h / 2),
+        TextRenderer.DrawText(g, title, Font, new Rectangle(x, center + 4, rect.Width - x - 56, h / 2),
                               active ? App.mint : Color.White,
                               TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         TextRenderer.DrawText(g, "MP4     " + (f.Length / 1000000.0).ToString("0.00") + " MB", Font,
-                              new Rectangle(x, rect.Y + 12 + h / 2, rect.Width - x - 56, h / 2), App.sub,
+                              new Rectangle(x, center + 4 + h / 2, rect.Width - x - 56, h / 2), App.sub,
                               TextFormatFlags.VerticalCenter);
     }
     public void ClearImages()

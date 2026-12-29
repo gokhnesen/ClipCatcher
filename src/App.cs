@@ -111,29 +111,67 @@ partial class App : DarkForm
                         ? "12 Mbps   •   Yaklaşık " + (duration.SelectedIndex == 0 ? "46" : "91") + " MB"
                         : "H.264   •   " + (quality.SelectedIndex == 0 ? "20" : "10") + " MB altında MP4";
     }
-    Point dashboardOffset;
+    readonly System.Collections.Generic.Dictionary<Control, Rectangle> dashboardLayout =
+        new System.Collections.Generic.Dictionary<Control, Rectangle>();
     Size dashboardSize = new Size(924, 726);
-    void CenterDashboard()
+
+    void LayoutDashboard()
     {
-        var offset = new Point(Math.Max(0, (ClientSize.Width - dashboardSize.Width) / 2), Math.Max(0, (ClientSize.Height - dashboardSize.Height) / 2));
-        if (offset == dashboardOffset) return;
-        foreach (Control control in Controls)
-            control.Location = new Point(control.Left + offset.X - dashboardOffset.X, control.Top + offset.Y - dashboardOffset.Y);
-        dashboardOffset = offset;
+        if (dashboardLayout.Count == 0 || WindowState == FormWindowState.Minimized) return;
+        int extraWidth = ClientSize.Width - dashboardSize.Width;
+        int extraHeight = ClientSize.Height - dashboardSize.Height;
+        SuspendLayout();
+        foreach (var entry in dashboardLayout)
+        {
+            var control = entry.Key;
+            var rect = entry.Value;
+            if (control == list || control == empty)
+            {
+                rect.Width += extraWidth;
+                rect.Height += extraHeight;
+            }
+            else if (Array.IndexOf(remove, control) >= 0)
+            {
+                rect.X += extraWidth;
+                int row = Array.IndexOf(remove, control);
+                int rowHeight = (dashboardLayout[list].Height + extraHeight) / 4;
+                rect.Y = dashboardLayout[list].Top + row * rowHeight + (rowHeight - rect.Height) / 2;
+            }
+            else if (rect.Y >= 610)
+            {
+                rect.Y += extraHeight;
+                if (rect.X >= 640) rect.X += extraWidth;
+                else if (control == pathBox || control == note) rect.Width += extraWidth;
+            }
+            else if (rect.X >= 425)
+            {
+                if (rect.Y >= 490) rect.Y += extraHeight;
+                if (rect.X >= 675 || control == status) rect.X += extraWidth;
+            }
+            else if (extraHeight < 0 && rect.Y >= 145)
+            {
+                rect.Y += (int)(extraHeight * (rect.Y - 145) / 435.0);
+            }
+            control.Bounds = rect;
+        }
+        list.ItemHeight = Math.Max(1, list.Height / 4);
+        ResumeLayout(false);
         Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        e.Graphics.TranslateTransform(dashboardOffset.X, dashboardOffset.Y);
         float z = dashboardSize.Width / 924f;
+        float width = ClientSize.Width / z, height = ClientSize.Height / z;
         e.Graphics.ScaleTransform(z, z);
-        Tile.Box(e.Graphics, new Rectangle(24, 84, 382, 520), card, 30);
-        Tile.Box(e.Graphics, new Rectangle(426, 84, 474, 520), card, 30);
+        Tile.Box(e.Graphics, new Rectangle(24, 84, 382, (int)Math.Min(520, height - 206)), card, 30);
+        Tile.Box(e.Graphics, new Rectangle(426, 84, (int)width - 450, (int)height - 206), card, 30);
         Brand.Camera(e.Graphics, 24, 15, 52);
-        using (var p = new Pen(Color.FromArgb(58, 51, 78))) e.Graphics.DrawLine(p, 25, 677, 899, 677);
+        using (var pen = new Pen(Color.FromArgb(58, 51, 78)))
+            e.Graphics.DrawLine(pen, 25, height - 49, width - 25, height - 49);
     }
+
     App()
     {
         try
@@ -154,9 +192,8 @@ partial class App : DarkForm
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(924, 726);
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        AllowFullScreen = true;
-        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MinimumSize = new Size(940, 682);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Txt("ClipCatcher", 84, 21, 180, 28, Color.White);
@@ -167,14 +204,6 @@ partial class App : DarkForm
                                  ApplySettings();
                              }) { Fill = field, Ink = lilac };
         Add(encoder, encoder.Text, 263, 24, 232, 38);
-        var full = Btn("Tam ekran", 514, 24, 106, 34, ToggleFullScreen);
-        var fullTip = new ToolTip();
-        fullTip.SetToolTip(full, "Tam ekran • F11");
-        FullScreenChanged += (sender, args) =>
-        {
-            full.Text = IsFullScreen ? "Pencere" : "Tam ekran";
-            CenterDashboard();
-        };
         status = Txt("●   Beklemede", 633, 30, 263, 16, mint);
         status.TextAlign = ContentAlignment.TopRight;
         Txt("Anında klip", 44, 103, 182, 21, Color.White);
@@ -239,9 +268,14 @@ partial class App : DarkForm
         var manage = Btn("Uygulamayı kaldır…", 728, 681, 168, 33, Uninstall);
         manage.Ink = sub;
         Gallery();
-        Shown += (s, e) =>
+        Load += (s, e) =>
         {
             dashboardSize = ClientSize;
+            foreach (Control control in Controls) dashboardLayout[control] = control.Bounds;
+            SizeChanged += (sender, args) => LayoutDashboard();
+        };
+        Shown += (s, e) =>
+        {
             RefreshClips();
             ActiveControl = pathBox;
             pathBox.Select(0, 0);
@@ -275,14 +309,6 @@ partial class App : DarkForm
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (s, e) => Reveal();
         tray.Visible = true;
-        Resize += (s, e) =>
-        {
-            if (WindowState == FormWindowState.Minimized)
-            {
-                generation++;
-                Hide();
-            }
-        };
         timer.Interval = 500;
         timer.Tick += (s, e) => UpdateState();
         timer.Start();
@@ -291,7 +317,7 @@ partial class App : DarkForm
     void Reveal()
     {
         Show();
-        WindowState = FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
         RefreshClips();
         UpdateState();

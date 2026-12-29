@@ -368,7 +368,6 @@ partial class App
                                  StartPosition = FormStartPosition.CenterScreen,
                                  MinimumSize = new Size(910, 570),
                                  ClientSize = new Size(1160, 740),
-                                 AllowFullScreen = true,
                                  KeyPreview = true };
         library = win;
         Action<Control, int, int, int, int> put = (c, x, y, w, h) =>
@@ -408,9 +407,6 @@ partial class App
         btn("Yenile", 698, 75, 92, RefreshClips);
         var back = btn("Kapat", 1032, 19, 96, win.Close);
         back.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        var full = btn("Tam ekran", 907, 19, 112, win.ToggleFullScreen);
-        full.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        win.FullScreenChanged += (sender, args) => full.Text = win.IsFullScreen ? "Pencere" : "Tam ekran";
         grid = new ClipGrid();
         put(grid, 24, 136, 1120, 516);
         grid.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top | AnchorStyles.Bottom;
@@ -480,7 +476,6 @@ partial class App
             RefreshClips();
             grid.Focus();
         };
-        win.WindowState = FormWindowState.Maximized;
         win.Show(this);
     }
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
