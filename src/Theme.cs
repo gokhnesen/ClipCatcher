@@ -6,6 +6,53 @@ using System.Windows.Forms;
 // Keep native snap, resizing, keyboard and caption buttons. Apply before the first paint.
 class DarkForm : Form
 {
+    Rectangle windowBounds;
+    FormWindowState windowState;
+    FormBorderStyle windowBorder;
+    bool fullScreen;
+    public bool AllowFullScreen { get; set; }
+    public bool IsFullScreen { get { return fullScreen; } }
+    public event EventHandler FullScreenChanged;
+
+    public void ToggleFullScreen()
+    {
+        if (!AllowFullScreen) return;
+        SuspendLayout();
+        try
+        {
+            if (!fullScreen)
+            {
+                var screen = Screen.FromControl(this);
+                windowState = WindowState;
+                windowBounds = windowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                windowBorder = FormBorderStyle;
+                fullScreen = true;
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = FormBorderStyle.None;
+                Bounds = screen.Bounds;
+            }
+            else
+            {
+                fullScreen = false;
+                FormBorderStyle = windowBorder;
+                Bounds = windowBounds;
+                WindowState = windowState;
+            }
+        }
+        finally { ResumeLayout(true); }
+        if (FullScreenChanged != null) FullScreenChanged(this, EventArgs.Empty);
+    }
+
+    protected override bool ProcessCmdKey(ref Message message, Keys key)
+    {
+        if (AllowFullScreen && (key == Keys.F11 || (fullScreen && key == Keys.Escape)))
+        {
+            ToggleFullScreen();
+            return true;
+        }
+        return base.ProcessCmdKey(ref message, key);
+    }
+
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     protected override void OnHandleCreated(EventArgs e)

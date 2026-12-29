@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 partial class App
 {
-    const string ProductCode = "{9AB661EC-7631-4EF2-906B-A713A139061B}";
+    const string ProductCode = "{AFED7BA7-B2B3-4307-8C0F-8AD86E3DFD93}";
     static bool Installed()
     {
         using (var k = Registry.CurrentUser.OpenSubKey(@"Software\ClipCatcher\Installer")) return k != null &&

@@ -40,6 +40,18 @@ sealed class TrimPlayback : IDisposable
                                  Visible = false };
         owner.Controls.Add(host);
         host.BringToFront();
+        still.SizeChanged += (sender, args) => host.Bounds = still.Bounds;
+        still.LocationChanged += (sender, args) => host.Bounds = still.Bounds;
+        media.PreviewKeyDown += (sender, args) =>
+        {
+            var window = owner as DarkForm;
+            if (window != null && (args.Key == System.Windows.Input.Key.F11 ||
+                (window.IsFullScreen && args.Key == System.Windows.Input.Key.Escape)))
+            {
+                args.Handled = true;
+                window.ToggleFullScreen();
+            }
+        };
         button.Click += (sender, args) => Toggle();
         timeline.SeekRequested += Seek;
         media.MediaOpened += (sender, args) =>

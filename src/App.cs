@@ -111,10 +111,23 @@ partial class App : DarkForm
                         ? "12 Mbps   •   Yaklaşık " + (duration.SelectedIndex == 0 ? "46" : "91") + " MB"
                         : "H.264   •   " + (quality.SelectedIndex == 0 ? "20" : "10") + " MB altında MP4";
     }
+    Point dashboardOffset;
+    Size dashboardSize = new Size(924, 726);
+    void CenterDashboard()
+    {
+        var offset = new Point(Math.Max(0, (ClientSize.Width - dashboardSize.Width) / 2), Math.Max(0, (ClientSize.Height - dashboardSize.Height) / 2));
+        if (offset == dashboardOffset) return;
+        foreach (Control control in Controls)
+            control.Location = new Point(control.Left + offset.X - dashboardOffset.X, control.Top + offset.Y - dashboardOffset.Y);
+        dashboardOffset = offset;
+        Invalidate();
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        float z = ClientSize.Width / 924f;
+        e.Graphics.TranslateTransform(dashboardOffset.X, dashboardOffset.Y);
+        float z = dashboardSize.Width / 924f;
         e.Graphics.ScaleTransform(z, z);
         Tile.Box(e.Graphics, new Rectangle(24, 84, 382, 520), card, 30);
         Tile.Box(e.Graphics, new Rectangle(426, 84, 474, 520), card, 30);
@@ -142,6 +155,7 @@ partial class App : DarkForm
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(924, 726);
         FormBorderStyle = FormBorderStyle.FixedSingle;
+        AllowFullScreen = true;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -153,7 +167,15 @@ partial class App : DarkForm
                                  ApplySettings();
                              }) { Fill = field, Ink = lilac };
         Add(encoder, encoder.Text, 263, 24, 232, 38);
-        status = Txt("●   Beklemede", 540, 30, 356, 16, mint);
+        var full = Btn("Tam ekran", 514, 24, 106, 34, ToggleFullScreen);
+        var fullTip = new ToolTip();
+        fullTip.SetToolTip(full, "Tam ekran • F11");
+        FullScreenChanged += (sender, args) =>
+        {
+            full.Text = IsFullScreen ? "Pencere" : "Tam ekran";
+            CenterDashboard();
+        };
+        status = Txt("●   Beklemede", 633, 30, 263, 16, mint);
         status.TextAlign = ContentAlignment.TopRight;
         Txt("Anında klip", 44, 103, 182, 21, Color.White);
         key = Btn(KeyName(), 254, 102, 130, 34,
@@ -219,6 +241,7 @@ partial class App : DarkForm
         Gallery();
         Shown += (s, e) =>
         {
+            dashboardSize = ClientSize;
             RefreshClips();
             ActiveControl = pathBox;
             pathBox.Select(0, 0);

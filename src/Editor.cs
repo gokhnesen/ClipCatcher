@@ -43,7 +43,7 @@ partial class App
                        new DarkForm { Text = "Discord için klibi düzenle", BackColor = bg, ForeColor = Color.White,
                                       Font = Font, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
                                       MinimizeBox = false, StartPosition = FormStartPosition.CenterParent,
-                                      ClientSize = new Size(860, 658), ShowInTaskbar = false })
+                                      ClientSize = new Size(860, 658), ShowInTaskbar = false, AllowFullScreen = true })
             {
                 decimal max = Math.Ceiling((decimal)duration.TotalSeconds * 100) / 100;
                 var start = new NumericUpDown { Maximum = max,           DecimalPlaces = 2,
@@ -137,6 +137,18 @@ partial class App
                 var playButton = new Tile { Text = "▶ Oynat", Fill = field, Ink = Color.White,
                                             Bounds = new Rectangle(24, 311, 111, 32) };
                 dialog.Controls.Add(playButton);
+                var full = new Tile { Text = "Tam ekran", Fill = field, Ink = Color.White,
+                    Bounds = new Rectangle(720, 310, 116, 32) };
+                full.Click += (sender, args) => dialog.ToggleFullScreen();
+                dialog.Controls.Add(full);
+                hint.Width -= 125;
+                preview.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+                foreach (Control control in dialog.Controls)
+                    if (control != preview) control.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+                full.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+                timeline.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+                export.Anchor = cancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+                dialog.FullScreenChanged += (sender, args) => full.Text = dialog.IsFullScreen ? "Pencere" : "Tam ekran";
                 Func<string> audioOptions = () =>
                     PreviewAudio(tracks.FindAll(track => track.Item2.Checked).ConvertAll(track => track.Item1));
                 playback = new TrimPlayback(dialog, preview, timeline, playButton, statusLabel, input, audioOptions,
