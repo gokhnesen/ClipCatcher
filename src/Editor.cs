@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 partial class App
 {
-    static string MediaCommand(string args, bool inspect)
+    internal static string MediaCommand(string args, bool inspect)
     {
         var info = Replay.Info(args);
         if (inspect)
@@ -29,6 +29,7 @@ partial class App
     {
         if (file == null)
             return;
+        TrimPlayback playback = null;
         try
         {
             string input = file.FullName;
@@ -91,10 +92,10 @@ partial class App
                 var preview =
                     new PictureBox { BackColor = Color.Black, SizeMode = PictureBoxSizeMode.Zoom,
                                      Bounds = new Rectangle(24, 17, 812, 288), AccessibleName = "Video önizlemesi" };
-                var time = new Label { ForeColor = lilac, Bounds = new Rectangle(24, 314, 270, 26) };
+                var time = new Label { ForeColor = lilac, Bounds = new Rectangle(145, 318, 230, 26) };
                 var hint =
                     new Label { Text = "Kareyi görmek için tıkla, kırpmak için uçları sürükle.", ForeColor = sub,
-                                TextAlign = ContentAlignment.TopRight, Bounds = new Rectangle(313, 314, 523, 26) };
+                                TextAlign = ContentAlignment.TopRight, Bounds = new Rectangle(382, 318, 454, 26) };
                 var selected = new Label { ForeColor = lilac, Bounds = new Rectangle(24, 529, 382, 26) };
                 var timeline = new TrimTimeline(input, duration.TotalSeconds, preview,
                                                 time) { Bounds = new Rectangle(24, 347, 812, 100) };
@@ -133,6 +134,17 @@ partial class App
                     updateLength();
                 };
                 updateLength();
+                var playButton = new Tile { Text = "▶ Oynat", Fill = field, Ink = Color.White,
+                                            Bounds = new Rectangle(24, 311, 111, 32) };
+                dialog.Controls.Add(playButton);
+                Func<string> audioOptions = () =>
+                    PreviewAudio(tracks.FindAll(track => track.Item2.Checked).ConvertAll(track => track.Item1));
+                playback = new TrimPlayback(dialog, preview, timeline, playButton, statusLabel, input, audioOptions,
+                                            () => (double)start.Value,
+                                            () => Math.Min(duration.TotalSeconds, (double)end.Value));
+                dialog.FormClosed += (sender, args) => playback.Dispose();
+                foreach (var track in tracks)
+                    track.Item2.CheckedChanged += (sender, args) => playback.Stop();
                 dialog.CancelButton = cancel;
                 bool busy = false;
                 string output = null;
@@ -150,16 +162,7 @@ partial class App
                         statusLabel.Text = "En az 0,10 saniyelik bir bölüm seç.";
                         return;
                     }
-                    var enabled = tracks.FindAll(track => track.Item2.Checked);
-                    string audioArgs = " -an";
-                    if (enabled.Count == 1)
-                        audioArgs = " -map 0:" + enabled[0].Item1 + " -c:a aac -b:a 128k";
-                    if (enabled.Count > 1)
-                    {
-                        string inputs = string.Concat(enabled.ConvertAll(track => "[0:" + track.Item1 + "]"));
-                        audioArgs = " -filter_complex \"" + inputs + "amix=inputs=" + enabled.Count +
-                                    ":duration=longest[a]\" -map \"[a]\" -c:a aac -b:a 128k";
-                    }
+                    string audioArgs = audioOptions();
                     string folder = Path.Combine(Path.GetDirectoryName(settings), "Discord");
                     string dest =
                         Path.Combine(folder, "Discord-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".mp4");
@@ -170,6 +173,8 @@ partial class App
                                      audioArgs + " -c:v libx264 -threads 2 -preset veryfast -pix_fmt yuv420p -b:v " +
                                      rate + " -maxrate " + rate + " -bufsize " + rate + " -movflags +faststart \"" +
                                      dest + "\"";
+                    playback.Stop();
+                    playButton.Enabled = false;
                     busy = true;
                     export.Enabled = cancel.Enabled = false;
                     statusLabel.Text = "Discord kopyası hazırlanıyor…";
@@ -191,6 +196,7 @@ partial class App
                     finally
                     {
                         busy = false;
+                        playButton.Enabled = true;
                         export.Enabled = cancel.Enabled = true;
                     }
                     if (output != null)
@@ -204,5 +210,21 @@ partial class App
         {
             Tell(error.Message);
         }
+        finally
+        {
+            if (playback != null)
+                playback.Dispose();
+        }
+    }
+
+    internal static string PreviewAudio(List<int> enabled)
+    {
+        if (enabled.Count == 0)
+            return " -an";
+        if (enabled.Count == 1)
+            return " -map 0:" + enabled[0] + " -c:a aac -b:a 128k";
+        string inputs = string.Concat(enabled.ConvertAll(track => "[0:" + track + "]"));
+        return " -filter_complex \"" + inputs + "amix=inputs=" + enabled.Count +
+               ":duration=longest[a]\" -map \"[a]\" -c:a aac -b:a 128k";
     }
 }

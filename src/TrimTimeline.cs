@@ -19,6 +19,19 @@ sealed class TrimTimeline : Control
     bool decoding;
     int seeks;
     public event Action<double, double> RangeChanged;
+    public event Action SeekRequested;
+    public double Position
+    {
+        get {
+            return cursor;
+        }
+    }
+    public void PlaybackPosition(double position)
+    {
+        cursor = position;
+        time.Text = Stamp(cursor) + " / " + Stamp(duration);
+        Invalidate();
+    }
 
     public TrimTimeline(string path, double duration, PictureBox preview, Label time)
     {
@@ -141,6 +154,8 @@ sealed class TrimTimeline : Control
     }
     void Seek(double seconds)
     {
+        if (SeekRequested != null)
+            SeekRequested();
         cursor = Math.Max(0, Math.Min(duration, seconds));
         seeks++;
         time.Text = Stamp(cursor) + " / " + Stamp(duration);
