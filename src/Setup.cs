@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("ClipCatcher")]
 [assembly:System.Reflection.AssemblyProduct("ClipCatcher")]
-[assembly:System.Reflection.AssemblyVersion("1.3.1.0")]
+[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
 
 internal static class EncoderSetup
 {
@@ -53,8 +53,17 @@ internal static class EncoderSetup
         }
         return null;
     }
-    internal static bool IsBundledDownload(string file){
-        try{Verify(file,ExeHash);return true;}catch{return false;}
+    internal static bool IsBundledDownload(string file)
+    {
+        try
+        {
+            Verify(file, ExeHash);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
     static void Verify(string path, string expected)
     {
@@ -74,7 +83,7 @@ internal static class EncoderSetup
             string zip = Path.Combine(temp, "download.zip"), exe = Path.Combine(temp, "ffmpeg.exe");
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(Url);
-            req.UserAgent = "ClipCatcher/1.3.1";
+            req.UserAgent = "ClipCatcher/1.4";
             req.Timeout = 30000;
             req.ReadWriteTimeout = 30000;
             using (stop.Register(req.Abort)) using (var resp = req.GetResponse()) using (
@@ -122,7 +131,7 @@ internal static class EncoderSetup
         if (Executable != null)
             return true;
         bool tr = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr";
-        using (var form = new Form {
+        using (var form = new DarkForm {
             Text = "ClipCatcher", ClientSize = new Size(466, 242), StartPosition = FormStartPosition.CenterScreen,
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, BackColor = App.bg,
             ForeColor = Color.White, Font = new Font("Segoe UI", 10)

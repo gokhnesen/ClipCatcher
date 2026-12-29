@@ -15,7 +15,7 @@ public class Options
     public Keys Hotkey = Keys.F12;
     public string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ClipCatcher");
 }
-partial class App : Form
+partial class App : DarkForm
 {
     [DllImport("user32.dll")]
     static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint key);
@@ -28,7 +28,8 @@ partial class App : Form
     static string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                           "ClipCatcher", "settings.xml");
     Options cfg = new Options();
-    Replay engine;
+    Replay engine, previousReplay;
+    bool startHidden;
     NotifyIcon tray = new NotifyIcon();
     Picker duration, rate, quality, screen, encoder;
     VideoMode[] choices;
@@ -224,9 +225,11 @@ partial class App : Form
             Persist();
             BindShortcut();
             StartBuffer();
+            if (startHidden)
+                Hide();
         };
 
-        var menu = new ContextMenuStrip();
+        var menu = new DarkMenu();
         menu.Items.Add("ClipCatcher’ı aç", null, (s, e) => Reveal());
         menu.Items.Add("Tüm klipler", null,
                        (s, e) =>
@@ -365,16 +368,17 @@ partial class App : Form
         Persist();
         choices = VideoEncoder.Candidates(cfg.Encoder, cfg.Screen);
         candidate = 0;
-        if (engine != null && engine.Busy)
+        if ((engine != null && engine.Busy) || (previousReplay != null && previousReplay.Busy))
         {
             pending = true;
             return;
         }
+        StopBuffer();
         StartBuffer();
     }
     void StartBuffer()
     {
-        StopBuffer();
+        DisposeActiveReplay();
         pending = false;
         try
         {
@@ -394,6 +398,13 @@ partial class App : Form
     }
     void StopBuffer()
     {
+        if (previousReplay != null)
+            previousReplay.Dispose();
+        previousReplay = null;
+        DisposeActiveReplay();
+    }
+    void DisposeActiveReplay()
+    {
         if (engine != null)
         {
             engine.Dispose();
@@ -404,10 +415,20 @@ partial class App : Form
     }
     void Retry(string error)
     {
-        StopBuffer();
-        retryAt = SoundRing.Now + 6;
+        if (engine != null && engine.Seconds >= 1 && engine.VideoFailed &&
+            (previousReplay == null || engine.Seconds >= previousReplay.Seconds))
+        {
+            if (previousReplay != null)
+                previousReplay.Dispose();
+            previousReplay = engine;
+            previousReplay.Freeze();
+            engine = null;
+        }
+        DisposeActiveReplay();
+        save.Enabled = traySave.Enabled = previousReplay != null;
+        retryAt = SoundRing.Now + 1;
         encoder.Text = VideoEncoder.Labels[cfg.Encoder];
-        status.Text = "●  Yeniden deneniyor";
+        status.Text = previousReplay == null ? "●  Yeniden deneniyor" : "●  Bağlanıyor · Önceki klip hazır";
         tray.Text = "ClipCatcher • Yeniden deneniyor";
         if (lastError != error)
             Tell(error);
@@ -419,12 +440,15 @@ partial class App : Form
     {
         if (engine == null)
         {
+            if (pending && (previousReplay == null || !previousReplay.Busy))
+                StopBuffer();
             if (SoundRing.Now >= retryAt)
                 StartBuffer();
             return;
         }
-        if (pending && !engine.Busy)
+        if (pending && !engine.Busy && (previousReplay == null || !previousReplay.Busy))
         {
+            StopBuffer();
             StartBuffer();
             return;
         }
@@ -455,13 +479,21 @@ partial class App : Form
             tray.Text = "ClipCatcher • " + KeyName() + " • Arka planda";
         }
         double sec = engine.Seconds;
+        if (previousReplay != null && sec >= previousReplay.Seconds && !previousReplay.Busy)
+        {
+            previousReplay.Dispose();
+            previousReplay = null;
+        }
         int total = cfg.Duration == 0 ? 30 : 60;
         int count = Math.Min(total, (int)Math.Floor(sec));
         timer.Interval = sec >= total ? 1000 : 500;
-        save.Enabled = traySave.Enabled = sec >= 1 && !engine.Busy;
+        save.Enabled = traySave.Enabled =
+            (sec >= 1 || previousReplay != null) && !engine.Busy && (previousReplay == null || !previousReplay.Busy);
         if (!Visible)
             return;
-        status.Text = "●  " + (sec >= total ? "Hazır" : "Geçmiş birikiyor") + "     " + count + " / " + total + " sn";
+        status.Text = previousReplay != null ? "●  Önceki klip hazır · " + count + " / " + total + " sn"
+                                             : "●  " + (sec >= total ? "Hazır" : "Geçmiş birikiyor") + "     " + count +
+                                                   " / " + total + " sn";
         bar.Width = (int)(bar.Parent.Width * sec / total);
     }
     void Save()
@@ -470,15 +502,17 @@ partial class App : Form
     }
     void SaveUntil(double cutoff)
     {
-        if (engine == null || engine.Busy)
+        Replay source = previousReplay ?? engine;
+        if (source == null || source.Busy || (engine != null && engine.Busy))
             return;
-        if (engine.Seconds < 1)
+        if (source.Seconds < 1)
         {
             Tell("Yakalama başlıyor. Bir saniye sonra tekrar bas.");
             return;
         }
         note.Text = "Klip kaydediliyor…";
-        engine.Save(
+        source.Folder = cfg.Folder;
+        source.Save(
             (path, error) =>
             {
                 if (!IsDisposed && IsHandleCreated)
@@ -508,7 +542,8 @@ partial class App : Form
             Hide();
             return;
         }
-        if ((importing || (engine != null && engine.Busy)) && e.CloseReason == CloseReason.UserClosing)
+        if ((importing || (previousReplay != null && previousReplay.Busy) || (engine != null && engine.Busy)) &&
+            e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
             exiting = false;
@@ -537,7 +572,7 @@ partial class App : Form
         PostMessage(new IntPtr(65535), restore, IntPtr.Zero, IntPtr.Zero);
     }
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         bool first;
         using (var single = new Mutex(true, @"Local\ClipCatcher_NV_1", out first))
@@ -552,11 +587,11 @@ partial class App : Form
             try
             {
                 if (EncoderSetup.Ensure())
-                    Application.Run(new App());
+                    Application.Run(new App { startHidden = Array.IndexOf(args, "--startup") >= 0 });
             }
             catch (Exception error)
             {
-                MessageBox.Show(error.Message, "ClipCatcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                DarkForm.Prompt(null, "ClipCatcher", error.Message);
             }
         }
     }

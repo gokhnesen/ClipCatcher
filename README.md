@@ -26,6 +26,10 @@ The app looks for FFmpeg next to the EXE, in its own cache, in Gyan FFmpeg WinGe
 
 ClipCatcher is unsigned. Windows may display a publisher warning. You can check the SHA-256 against the release or build from the source below.
 
+## Start with Windows
+
+The MSI registers ClipCatcher to open in the system tray when you sign in. Switch it off under Windows Settings → Apps → Startup.
+
 ## Uninstall
 
 - **MSI** — Select **Uygulamayı kaldır…** or open Windows Settings → Apps → Installed apps → ClipCatcher → Uninstall. The installer removes the program, Start menu shortcut and cached FFmpeg copy. Settings and favorites remain for future installations.
@@ -70,6 +74,10 @@ The screen is encoded continuously into a bounded MPEG-TS ring in memory. Saving
 Changing duration, frame rate, quality, screen or audio sources resets the history. A disconnected audio device can interrupt capture. Check the device or disable its audio switch if the app keeps retrying. Use borderless windowed mode if an exclusive fullscreen game gives a blank capture.
 
 ## Gallery and sharing
+
+**Discord’a aktar** opens the clip editor. Set the start and end in seconds and choose the audio sources. The app exports a separate MP4 and copies it to the clipboard. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
+
+During a temporary display interruption, ClipCatcher keeps the previous available clip until the new capture has rebuilt an equally long history. Frames missed during the interruption cannot be recovered.
 
 Open **Tüm klipler** for a maximized, scrollable view of the current folder. Use **Ctrl+F** to search names or dates, sort by name or date, and click a star to save a favorite. **Favoriler** filters the view. Only visible thumbnails are loaded into a bounded cache.
 

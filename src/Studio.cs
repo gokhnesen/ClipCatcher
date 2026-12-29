@@ -132,7 +132,7 @@ class Picker : Tile
         Arrow = true;
         SelectedIndex = Math.Max(0, Math.Min(chosen, items.Length - 1));
         Text = items[SelectedIndex];
-        var menu = new ContextMenuStrip() { ShowImageMargin = false, Font = new Font("Segoe UI", 10) };
+        var menu = new DarkMenu() { ShowImageMargin = false, Font = new Font("Segoe UI", 10) };
         for (int i = 0; i < items.Length; i++)
         {
             int k = i;
@@ -152,7 +152,7 @@ class Picker : Tile
         Disposed += (s, e) => menu.Dispose();
     }
 }
-class Toast : Form
+class Toast : DarkForm
 {
     protected override bool ShowWithoutActivation
     {
@@ -341,7 +341,7 @@ partial class App
     {
         SendClip(Current);
     }
-    void SendClip(FileInfo f)
+    void CopyClipToDiscord(FileInfo f)
     {
         if (f == null)
             return;
@@ -352,8 +352,9 @@ partial class App
                 RefreshClips();
                 return;
             }
-            if (f.Length >= 20000000 && MessageBox.Show("Bu klip 20 MB veya daha büyük. Yine de panoya kopyalansın mı?",
-                                                        "Discord", MessageBoxButtons.YesNo) != DialogResult.Yes)
+            if (f.Length >= 20000000 &&
+                !DarkForm.Prompt(DialogParent, "Discord",
+                                 "Bu klip 20 MB veya daha büyük. Yine de panoya kopyalansın mı?", "Kopyala"))
                 return;
             Clipboard.SetFileDropList(new StringCollection { f.FullName });
             Tell("Dosya kopyalandı. Discord’da sohbeti seçip Ctrl+V ile ekle.");
@@ -408,11 +409,11 @@ partial class App
     }
     bool ConfirmRemoval(FileInfo file)
     {
-        using (var win = new Form { Text = "ClipCatcher", Icon = Icon, FormBorderStyle = FormBorderStyle.FixedDialog,
-                                    MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
-                                    StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(456, 218),
-                                    BackColor = bg, ForeColor = Color.White, Font = Font }) using (var tips =
-                                                                                                       new ToolTip())
+        using (var win = new DarkForm {
+            Text = "ClipCatcher", Icon = Icon, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
+            MinimizeBox = false, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(456, 218), BackColor = bg, ForeColor = Color.White, Font = Font
+        }) using (var tips = new ToolTip())
         {
             var title =
                 new Label { Text = "Klip silinsin mi?", Font = new Font("Segoe UI Semibold", 21, GraphicsUnit.Pixel),

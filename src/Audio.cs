@@ -203,7 +203,7 @@ class SoundRing
         {
             while (count > 0)
             {
-                if (Now - start >= seconds - 1)
+                if (!Quit && Now - start >= seconds - 1)
                     throw new IOException("Ses geçmişi yenilendi. Kaydı tekrar dene.");
                 int part = Math.Min(Math.Min(bytes.Length, count), ring.Length - offset);
                 lock (ring) Buffer.BlockCopy(ring, offset, bytes, 0, part);

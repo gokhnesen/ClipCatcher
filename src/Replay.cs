@@ -29,7 +29,8 @@ class Replay : IDisposable
     readonly Queue<Mark> recent = new Queue<Mark>();
     long written, frames, boundary;
     double last;
-    volatile bool stopped;
+    volatile bool stopped, frozen;
+    readonly bool systemAudio;
     public volatile bool Busy;
     volatile string failure;
     public bool VideoFailed
@@ -70,11 +71,12 @@ class Replay : IDisposable
     public Replay(int sec, int hz, int quality, bool system, bool mic, string output, int screen = 0, bool demo = false,
                   VideoMode mode = VideoMode.Nvidia)
     {
+        systemAudio = system;
         duration = sec;
         fps = hz;
         Folder = output;
         limit = quality == 2 ? 0 : quality == 0 ? 20 : 10;
-        int kbps = limit == 0 ? 12000 : (int)(limit * 7200.0 / sec) - (system || mic ? 128 : 0);
+        int kbps = limit == 0 ? 12000 : (int)(limit * 7200.0 / sec) - (system && mic ? 272 : system || mic ? 128 : 0);
         data = new History((long)(kbps * 125L * (sec + 4) * 1.24));
         encoder = mode;
         proc.StartInfo = Info(VideoEncoder.Capture(mode, screen, hz, kbps, demo));
@@ -165,7 +167,7 @@ class Replay : IDisposable
             string result = null, error = null, partial = null;
             try
             {
-                if (Error != null)
+                if (!frozen && Error != null)
                     throw new Exception(Error);
                 Action<Stream> snapshot;
                 double span, start;
@@ -215,11 +217,11 @@ class Replay : IDisposable
                 args += " -map 0:v:0";
                 if (index == 2)
                     args +=
-                        " -filter_complex \"[1:a][2:a]amix=inputs=2:normalize=0,alimiter=limit=0.95:latency=1[a]\" -map \"[a]\"";
+                        " -filter_complex \"[1:a][2:a]amix=inputs=2:normalize=0,alimiter=limit=0.95:latency=1[a]\" -map \"[a]\" -map 1:a -map 2:a -disposition:a:0 default -disposition:a:1 0 -disposition:a:2 0 -metadata:s:a:0 handler_name=Mix -metadata:s:a:1 handler_name=System -metadata:s:a:2 handler_name=Microphone";
                 if (index == 1)
-                    args += " -map 1:a";
+                    args += " -map 1:a -metadata:s:a:0 handler_name=" + (systemAudio ? "System" : "Microphone");
                 if (index > 0)
-                    args += " -c:a aac -b:a 128k";
+                    args += " -c:a aac -b:a 128k" + (index == 2 ? " -b:a:1 80k -b:a:2 64k" : "");
                 string dest = Path.Combine(folder, "Clip-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".mp4");
                 partial = dest + ".part";
                 for (int attempt = 0; attempt < 3; attempt++)
@@ -266,8 +268,11 @@ class Replay : IDisposable
             }
         });
     }
-    public void Dispose()
+    public void Freeze()
     {
+        if (stopped)
+            return;
+        frozen = true;
         stopped = true;
         foreach (var a in tracks)
             a.Quit = true;
@@ -281,5 +286,9 @@ class Replay : IDisposable
         {
         }
         proc.Dispose();
+    }
+    public void Dispose()
+    {
+        Freeze();
     }
 }

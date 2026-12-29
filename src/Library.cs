@@ -12,7 +12,7 @@ using System.Globalization;
 // The number of controls and bitmaps stays bounded even in a large library.
 sealed class ClipGrid : Control
 {
-    readonly VScrollBar scroll = new VScrollBar { Dock = DockStyle.Right };
+    readonly VScrollBar scroll = new GalleryScroll { Dock = DockStyle.Right };
     readonly Dictionary<string, Bitmap> memory = new Dictionary<string, Bitmap>();
     readonly List<string> lru = new List<string>();
     readonly Font title = new Font("Segoe UI Semibold", 17, GraphicsUnit.Pixel);
@@ -57,6 +57,7 @@ sealed class ClipGrid : Control
         scroll.LargeChange = Math.Max(1, Height);
         scroll.SmallChange = row / 3;
         scroll.Maximum = Math.Max(0, ((files.Length + columns - 1) / columns) * row - 1);
+        scroll.Visible = End > 0;
         MoveScroll(scroll.Value);
     }
     protected override void OnResize(EventArgs e)
@@ -359,15 +360,15 @@ partial class App
         catch
         {
         }
-        var win = new Form { Text = "ClipCatcher  •  Tüm klipler",
-                             Icon = Icon,
-                             BackColor = bg,
-                             ForeColor = Color.White,
-                             Font = Font,
-                             StartPosition = FormStartPosition.CenterScreen,
-                             MinimumSize = new Size(910, 570),
-                             ClientSize = new Size(1160, 740),
-                             KeyPreview = true };
+        var win = new DarkForm { Text = "ClipCatcher  •  Tüm klipler",
+                                 Icon = Icon,
+                                 BackColor = bg,
+                                 ForeColor = Color.White,
+                                 Font = Font,
+                                 StartPosition = FormStartPosition.CenterScreen,
+                                 MinimumSize = new Size(910, 570),
+                                 ClientSize = new Size(1160, 740),
+                                 KeyPreview = true };
         library = win;
         Action<Control, int, int, int, int> put = (c, x, y, w, h) =>
         {
@@ -515,22 +516,31 @@ partial class App
     {
         if (f == null)
             return;
-        using (var win = new Form { Text = "Klibin adını değiştir", BackColor = bg, ForeColor = Color.White,
-                                    ClientSize = new Size(464, 188), Font = Font,
-                                    FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
-                                    MinimizeBox = false, StartPosition = FormStartPosition.CenterParent })
+        using (var win = new DarkForm { Text = "Klibin adını değiştir", BackColor = bg, ForeColor = Color.White,
+                                        ClientSize = new Size(464, 188), Font = Font,
+                                        FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
+                                        MinimizeBox = false, StartPosition = FormStartPosition.CenterParent })
         {
             var label = new Label { Text = "Yeni ad  •  .mp4 uzantısı korunur", ForeColor = sub,
                                     Bounds = new Rectangle(20, 17, 420, 24) };
             var input =
-                new TextBox { Text = Path.GetFileNameWithoutExtension(f.Name), Bounds = new Rectangle(22, 47, 418, 32),
-                              BackColor = field, ForeColor = Color.White };
+                new TextBox { Text = Path.GetFileNameWithoutExtension(f.Name), BorderStyle = BorderStyle.None,
+                              Bounds = new Rectangle(11, 8, 394, 22), BackColor = field, ForeColor = Color.White };
             var error =
                 new Label { ForeColor = Color.LightPink, Bounds = new Rectangle(20, 82, 420, 39), AutoEllipsis = true };
             var ok = new Tile { Text = "Kaydet", Fill = lilac, Ink = bg, Bounds = new Rectangle(307, 131, 134, 38) };
             var cancel = new Tile { Text = "Vazgeç", Fill = field, Ink = Color.White,
                                     Bounds = new Rectangle(184, 131, 112, 38), DialogResult = DialogResult.Cancel };
-            win.Controls.AddRange(new Control[] { label, input, error, ok, cancel });
+            var line = new Panel { Bounds = new Rectangle(22, 43, 418, 36), BackColor = field };
+            line.Controls.Add(input);
+            line.Paint += (s, e) =>
+            {
+                using (var p = new Pen(input.Focused ? lilac : field, 2))
+                    e.Graphics.DrawLine(p, 0, line.Height - 1, line.Width, line.Height - 1);
+            };
+            input.GotFocus += (s, e) => line.Invalidate();
+            input.LostFocus += (s, e) => line.Invalidate();
+            win.Controls.AddRange(new Control[] { label, line, error, ok, cancel });
             win.AcceptButton = ok;
             win.CancelButton = cancel;
             win.Shown += (s, e) =>

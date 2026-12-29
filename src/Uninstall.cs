@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 partial class App
 {
-    const string ProductCode = "{41225412-7328-4011-AEA1-50C717F7E592}";
+    const string ProductCode = "{F36157C8-920F-490B-8153-972D687E17FB}";
     static bool Installed()
     {
         using (var k = Registry.CurrentUser.OpenSubKey(@"Software\ClipCatcher\Installer")) return k != null &&
@@ -24,11 +24,10 @@ partial class App
         string question =
             msi ? "Windows kaldırma sihirbazı açılsın mı?"
                 : "Taşınabilir sürümün ayarları, favori listesi ve indirdiği FFmpeg kopyası temizlensin mi?\n\nUygulama kapanacak. Son adımda Dosya Gezgini’nde seçili EXE dosyasını kendin sil.";
-        if (MessageBox.Show(DialogParent,
-                            question + "\n\nKayıtlı kliplerin korunur. Kaydedilmemiş geçmiş silinir." +
-                                (msi ? "" : " Aynı kullanıcıdaki diğer sürümler de bu ayarları kullanır."),
-                            "ClipCatcher’ı kaldır", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                            MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        if (!DarkForm.Prompt(DialogParent, "ClipCatcher’ı kaldır",
+                             question + "\n\nKayıtlı kliplerin korunur. Kaydedilmemiş geçmiş silinir." +
+                                 (msi ? "" : " Aynı kullanıcıdaki diğer sürümler de bu ayarları kullanır."),
+                             "Devam et"))
             return;
         if (importing || (engine != null && engine.Busy))
         {
@@ -56,7 +55,7 @@ partial class App
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, ex.Message, "Bazı dosyalar temizlenemedi");
+                    DarkForm.Prompt(this, "Bazı dosyalar temizlenemedi", ex.Message);
                 }
                 Open(Application.ExecutablePath, true);
             }
@@ -66,7 +65,7 @@ partial class App
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "ClipCatcher");
+            DarkForm.Prompt(this, "ClipCatcher", ex.Message);
         }
     }
     bool removing;
