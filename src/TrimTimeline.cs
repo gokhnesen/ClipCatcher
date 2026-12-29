@@ -19,7 +19,7 @@ sealed class TrimTimeline : Control
     bool decoding;
     int seeks;
     public event Action<double, double> RangeChanged;
-    public event Action SeekRequested;
+    public event Action<double> SeekRequested;
     public double Position
     {
         get {
@@ -154,9 +154,9 @@ sealed class TrimTimeline : Control
     }
     void Seek(double seconds)
     {
-        if (SeekRequested != null)
-            SeekRequested();
         cursor = Math.Max(0, Math.Min(duration, seconds));
+        if (SeekRequested != null)
+            SeekRequested(cursor);
         seeks++;
         time.Text = Stamp(cursor) + " / " + Stamp(duration);
         seekTimer.Stop();

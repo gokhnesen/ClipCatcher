@@ -21,6 +21,7 @@ sealed class TrimPlayback : IDisposable
     string prepared, preparedOptions;
     double resume;
     bool playing, opening, building, disposed;
+    bool restartAfterBuild;
 
     public TrimPlayback(Form owner, PictureBox still, TrimTimeline timeline, Tile button, Label status, string source,
                         Func<string> audio, Func<double> start, Func<double> end)
@@ -40,7 +41,7 @@ sealed class TrimPlayback : IDisposable
         owner.Controls.Add(host);
         host.BringToFront();
         button.Click += (sender, args) => Toggle();
-        timeline.SeekRequested += Stop;
+        timeline.SeekRequested += Seek;
         media.MediaOpened += (sender, args) =>
         {
             if (!opening)
@@ -51,7 +52,7 @@ sealed class TrimPlayback : IDisposable
             playing = true;
             timer.Start();
         };
-        media.MediaEnded += (sender, args) => Finish();
+        media.MediaEnded += (sender, args) => Loop();
         media.MediaFailed += (sender, args) =>
         {
             Stop();
@@ -60,8 +61,8 @@ sealed class TrimPlayback : IDisposable
         timer.Tick += (sender, args) =>
         {
             double position = media.Position.TotalSeconds;
-            if (position >= end())
-                Finish();
+            if (end() > start() && position >= end())
+                Loop();
             else
                 timeline.PlaybackPosition(position);
         };
@@ -119,7 +120,12 @@ sealed class TrimPlayback : IDisposable
             {
                 building = false;
                 if (!disposed)
+                {
                     button.Text = "▶ Oynat";
+                    if (restartAfterBuild && options != audio())
+                        button.BeginInvoke(new Action(Toggle));
+                }
+                restartAfterBuild = false;
             }
         }
         double position = timeline.Position;
@@ -141,16 +147,33 @@ sealed class TrimPlayback : IDisposable
         }
     }
 
-    void Finish()
+    void Loop()
     {
         if (!playing)
             return;
-        media.Pause();
-        playing = false;
-        timer.Stop();
-        media.Position = TimeSpan.FromSeconds(end());
-        timeline.PlaybackPosition(end());
-        button.Text = "▶ Oynat";
+        if (end() > start()) Seek(start());
+        else
+        {
+            media.Position = TimeSpan.Zero;
+            media.Play();
+        }
+    }
+
+    void Seek(double position)
+    {
+        resume = position < start() || position >= end() ? start() : position;
+        if (!playing) { if (!opening) Stop(); return; }
+        media.Position = TimeSpan.FromSeconds(resume);
+        media.Play();
+        timeline.PlaybackPosition(resume);
+    }
+
+    public void AudioChanged()
+    {
+        if (building) { restartAfterBuild = true; return; }
+        if (!playing && !opening) return;
+        Stop();
+        Toggle();
     }
 
     public void Stop()

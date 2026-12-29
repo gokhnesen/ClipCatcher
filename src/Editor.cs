@@ -144,7 +144,7 @@ partial class App
                                             () => Math.Min(duration.TotalSeconds, (double)end.Value));
                 dialog.FormClosed += (sender, args) => playback.Dispose();
                 foreach (var track in tracks)
-                    track.Item2.CheckedChanged += (sender, args) => playback.Stop();
+                    track.Item2.CheckedChanged += (sender, args) => playback.AudioChanged();
                 dialog.CancelButton = cancel;
                 bool busy = false;
                 string output = null;
@@ -173,7 +173,6 @@ partial class App
                                      audioArgs + " -c:v libx264 -threads 2 -preset veryfast -pix_fmt yuv420p -b:v " +
                                      rate + " -maxrate " + rate + " -bufsize " + rate + " -movflags +faststart \"" +
                                      dest + "\"";
-                    playback.Stop();
                     playButton.Enabled = false;
                     busy = true;
                     export.Enabled = cancel.Enabled = false;
