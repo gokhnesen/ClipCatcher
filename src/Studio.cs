@@ -180,9 +180,9 @@ class Film : ListBox
             g.DrawImage(frames[e.Index], r);
         else
             g.FillRectangle(Brushes.Black, r);
-        var title = (f.Name.StartsWith("Klip-") || f.Name.StartsWith("Clip-"))
+        var title = System.Text.RegularExpressions.Regex.IsMatch(f.Name, @"^(Klip|Clip)-\d{8}-\d{6}-\d{3}\.mp4$")
                         ? f.LastWriteTime.ToString("dd MMM yyyy   •   HH:mm:ss")
-                        : f.Name;
+                        : Path.GetFileNameWithoutExtension(f.Name);
         TextRenderer.DrawText(g, title, Font, new Rectangle(x, rect.Y + 12, rect.Width - x - 10, h / 2),
                               active ? App.mint : Color.White,
                               TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -290,7 +290,10 @@ partial class App
     }
     void Share()
     {
-        var f = Current;
+        SendClip(Current);
+    }
+    void SendClip(FileInfo f)
+    {
         if (f == null)
             return;
         try
@@ -360,7 +363,7 @@ partial class App
             return;
         string directory = cfg.Folder;
         int keep = page;
-        if (MessageBox.Show(this,
+        if (MessageBox.Show(DialogParent,
                             "Bu klip Geri Dönüşüm Kutusu’na gönderilsin mi?\n\n" + target.Name + "\n" +
                                 (target.Length / 1000000.0).ToString("0.00") + " MB\n\n" + target.DirectoryName,
                             "Klibi sil", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
@@ -369,6 +372,8 @@ partial class App
         try
         {
             RecycleClip(target, directory);
+            if (favorites.Remove(target.FullName))
+                StoreStars();
             LoadClips(keep);
             Tell("Geri Dönüşüm Kutusu’na taşındı  •  " + target.Name);
         }
@@ -405,6 +410,7 @@ partial class App
         }
         page = Math.Max(0, Math.Min(requestedPage, (clips.Length - 1) / 4));
         DrawPage();
+        LibrarySync();
     }
     void DrawPage()
     {
@@ -432,6 +438,7 @@ partial class App
         pageText.Text = (page + 1) + " / " + Math.Max(1, (clips.Length + 3) / 4);
         list.Visible = files.Length > 0;
         empty.Visible = files.Length == 0;
+        rename.Enabled = files.Length > 0;
         play.Enabled = share.Enabled = locate.Enabled = !empty.Visible && files.Length > 0;
         if (!Visible || files.Length == 0)
             return;
@@ -478,8 +485,18 @@ partial class App
     {
         Txt("Kliplerim", 447, 103, 113, 21, Color.White);
         count = Txt("", 562, 110, 108, 14, sub);
-        Btn("İçe aktar", 676, 101, 99, 34, Import);
-        Btn("Yenile", 783, 101, 93, 34, RefreshClips);
+        Btn("İçe aktar", 679, 101, 89, 34, Import);
+        var expand = Btn("Tüm klipler", 776, 101, 100, 34, ShowLibrary);
+        expand.Ink = lilac;
+        try
+        {
+            if (File.Exists(StarFile))
+                favorites = new System.Collections.Generic.HashSet<string>(File.ReadAllLines(StarFile),
+                                                                           StringComparer.OrdinalIgnoreCase);
+        }
+        catch
+        {
+        }
         list = Add(new Film(), "", 450, 149, 362, 336);
         list.BackColor = card;
         for (int i = 0; i < remove.Length; i++)
@@ -493,6 +510,11 @@ partial class App
         }
         list.KeyDown += (s, e) =>
         {
+            if (e.KeyData == Keys.F2)
+            {
+                e.SuppressKeyPress = true;
+                RenameClip(Current);
+            }
             if (e.KeyData == Keys.Delete && Current != null)
             {
                 e.SuppressKeyPress = true;
@@ -530,7 +552,8 @@ partial class App
                    });
         pageText = Txt("", 787, 499, 53, 13, sub);
         pageText.TextAlign = ContentAlignment.TopCenter;
-        Txt("Discord’a sürükleyip bırakabilirsin.", 448, 500, 302, 14, sub);
+        rename = Btn("Adı değiştir", 450, 494, 124, 30, () => RenameClip(Current));
+        Btn("Yenile", 582, 494, 88, 30, RefreshClips);
         play = Btn("Oynat", 450, 539, 87, 42,
                    () =>
                    {

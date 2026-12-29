@@ -2,6 +2,18 @@
 
 [ClipCatcher.exe dosyasını indir](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.exe) ve çift tıkla. PowerShell gerekmez. FFmpeg eksikse ilk açılışta **İndir ve aç** seçeneğiyle 119 MB boyutundaki paket indirilir ve doğrulanır. Önceki sürüm çalışıyorsa önce sistem tepsisinden Çıkış seçeneğini kullan. Açılışta seçili ekran ve etkin ses kaynakları otomatik olarak belleğe alınır. F12 dahil seçilen kısayol yalnızca geçmişi kaydeder. Tamamen kapatmak için sistem tepsisindeki ClipCatcher simgesine sağ tıkla ve Çıkış seçeneğini kullan. Üstteki listeden Otomatik, NVIDIA NVENC, AMD AMF, Intel Quick Sync veya işlemci seçilebilir. Otomatik mod önce seçilen ekranın bağlı olduğu grafik kartına uygun kodlayıcıyı dener. Örneğin AMD için önce AMF denenir. Bir saniyelik görüntü kodlandıktan sonra çalışan seçeneğin adı üstte görünür. Uygun donanım bulunamazsa işlemci kullanılır. AMD ve Intel desteği deneyseldir ve bu kartlarda henüz sınanmadı. İşlemciyle kayıt daha fazla CPU kullanabilir. Uygulama herhangi bir sunucuya yükleme yapmaz.
 
+## Büyük galeri
+
+**Tüm klipler** ile kayıt klasörünü büyük önizlemelerle aç. Ctrl+F ile ad veya tarih ara. Yıldızla işaretlediğin anları Favoriler bölümünde bulabilirsin. Klipleri ada veya tarihe göre sırala. Çift tıklama videoyu açar. F2 ya da **Adı değiştir** gerçek MP4 dosyasını yeniden adlandırır. Var olan dosyaların üzerine yazılmaz.
+
+## Kurulum ve kaldırma
+
+[Windows için MSI](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.msi) Başlat menüsüne kısayol ekler. Bu sürümü **Uygulamayı kaldır…** düğmesinden veya Windows Ayarlar → Uygulamalar → Yüklü uygulamalar bölümünden kaldırabilirsin. Ayarlar ve favoriler korunur.
+
+Taşınabilir EXE sürümünde **Uygulamayı kaldır…** onayından sonra ortak ayarlar, favoriler ve uygulamanın indirdiği FFmpeg temizlenir. Dosya Gezgini’nde seçili EXE’yi uygulama kapandıktan sonra sil. İki sürüm de MP4 klipleri korur.
+
+Dosyalar imzasızdır. Windows uyarı gösterebilir. Anti-cheat uyumluluğu oyun bazında değişebilir.
+
 ## Galeri ve Discord
 
 Oyuna girmen gerekmez. Yakalama açıksa masaüstünü de kaydedebilirsin. F12 ilk kurulum kısayoludur. Geçerli kısayol Anında klip başlığının yanında görünür.

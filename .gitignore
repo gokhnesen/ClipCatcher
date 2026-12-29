@@ -19,3 +19,6 @@ bin/
 obj/
 Thumbs.db
 Desktop.ini
+*.msi
+*.wixobj
+*.wixpdb

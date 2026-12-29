@@ -212,7 +212,9 @@ partial class App : Form
                     Tell(e.Message);
                 }
             });
-        note = Txt("", 24, 685, 874, 14, mint);
+        note = Txt("", 24, 685, 695, 14, mint);
+        var manage = Btn("Uygulamayı kaldır…", 728, 681, 168, 33, Uninstall);
+        manage.Ink = sub;
         Gallery();
         Shown += (s, e) =>
         {
@@ -226,9 +228,16 @@ partial class App : Form
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("ClipCatcher’ı aç", null, (s, e) => Reveal());
+        menu.Items.Add("Tüm klipler", null,
+                       (s, e) =>
+                       {
+                           Reveal();
+                           ShowLibrary();
+                       });
         traySave = (ToolStripMenuItem)menu.Items.Add("Klip kaydet", null, (s, e) => Save());
         traySave.Enabled = false;
         key.LostFocus += (s, e) => CancelListening();
+        menu.Items.Add("ClipCatcher’ı kaldır…", null, (s, e) => Uninstall());
         menu.Items.Add("Çıkış", null,
                        (s, e) =>
                        {
@@ -375,7 +384,7 @@ partial class App : Form
             encoder.Text = "Deneniyor • " + VideoEncoder.Name(choices[candidate]);
             if (bound)
                 note.Text = KeyName() + " son " + (cfg.Duration == 0 ? 30 : 60) +
-                            " saniyeyi kaydeder. Tamamen kapatmak için sistem tepsisinden Çıkış’ı seç.";
+                            " saniyeyi kaydeder. Çıkmak için sistem tepsisini kullan.";
             UpdateState();
         }
         catch (Exception e)
@@ -481,8 +490,8 @@ partial class App : Form
     {
         if (restore != 0 && m.Msg == restore)
             Reveal();
-        if (m.Msg == ClipMessage)
-            SaveUntil(f12Time);
+        if (m.Msg == 0x00ff)
+            CheckF12(m.LParam);
         else if (m.Msg == 0x312 && m.WParam.ToInt32() == 1)
             Save();
         base.WndProc(ref m);
@@ -493,6 +502,8 @@ partial class App : Form
         {
             e.Cancel = true;
             CancelListening();
+            if (library != null)
+                library.Close();
             generation++;
             Hide();
             return;
@@ -507,7 +518,8 @@ partial class App : Form
         generation++;
         list.ClearImages();
         timer.Stop();
-        Persist();
+        if (!removing)
+            Persist();
         if (bound)
             Unbind();
         StopBuffer();

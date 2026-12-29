@@ -1,6 +1,6 @@
 # ClipCatcher
 
-**[Download ClipCatcher.exe for Windows x64](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.exe)** · [Release notes and checksum](https://github.com/gokhnesen/ClipCatcher/releases/latest)
+**[Windows installer (MSI)](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.msi)** · **[Portable EXE](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.exe)** · [Release notes and checksum](https://github.com/gokhnesen/ClipCatcher/releases/latest)
 
 Windows 11 x64 · NVIDIA / AMD / Intel / CPU · No terminal or build tools required
 
@@ -12,7 +12,7 @@ Press **F12** to save the last **30 or 60 seconds** of your desktop as an MP4. C
 
 ## Quick start
 
-1. Download the EXE above. If you are updating, exit the old version using **Çıkış** in the system tray before opening the new file.
+1. Exit any running copy using **Çıkış** in the tray. Choose the MSI for a per-user installation with a Start menu shortcut, or download the portable EXE. You only need one.
 2. Open **ClipCatcher.exe**. If FFmpeg is missing, select **Download and open** (**İndir ve aç**) to fetch it once. The main interface is in Turkish. As soon as FFmpeg is available, capture starts automatically, including **system audio and the microphone by default**. Toggle **Sistem sesi** or **Mikrofon** to turn either off.
 3. When **Hazır** appears, press **F12** to save the preceding window of video. You can also press it early, after the first second, to save the available history.
 4. Find the result in **Kliplerim** or open **Klasörü aç**. New installations use the **ClipCatcher** folder under Windows Videos.
@@ -25,6 +25,17 @@ Click the hotkey button to rebind it. Some games and browsers also use F12. If b
 The app looks for FFmpeg next to the EXE, in its own cache, in Gyan FFmpeg WinGet installations and on PATH. If needed, the first-run dialog offers a one-time download of the [Gyan FFmpeg 9.1 Essentials package](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) (119 MB). It verifies the archive and executable against pinned SHA-256 hashes, then stores only the executable under `%LOCALAPPDATA%\ClipCatcher\tools\9.1`. You can cancel and provide your own trusted build with `ddagrab` and one of the encoders below instead.
 
 ClipCatcher is unsigned. Windows may display a publisher warning. You can check the SHA-256 against the release or build from the source below.
+
+## Uninstall
+
+- **MSI** — Select **Uygulamayı kaldır…** or open Windows Settings → Apps → Installed apps → ClipCatcher → Uninstall. The installer removes the program, Start menu shortcut and cached FFmpeg copy. Settings and favorites remain for future installations.
+- **Portable** — Select **Uygulamayı kaldır…**. After confirmation the app clears its settings, favorite list and verified FFmpeg download, then shows the executable in Explorer. Delete the selected EXE after the app exits. All copies under the same account share settings.
+
+Both options preserve saved MP4 clips. Exit other copies before removing the shared cache.
+
+## Game compatibility
+
+Capture uses Windows Desktop Duplication. The app does not inject code into games, install drivers or modify security settings. F12 uses Windows Raw Input and the other shortcuts use RegisterHotKey. Game and anti-cheat policies vary. Compatibility with a particular game is not guaranteed.
 
 ## Encoder selection
 
@@ -41,7 +52,7 @@ For a hybrid laptop, Auto can retry with video frames copied through system memo
 
 ## Build from source
 
-For contributors, double-click `src\build.cmd` on Windows with the .NET Framework 4.x x64 compiler installed. The script produces `ClipCatcher.exe` in the project root. No NuGet restore is needed. Compiled binaries are distributed through GitHub Releases.
+For contributors, double-click `src\build.cmd` on Windows with the .NET Framework 4.x x64 compiler installed. The script produces `ClipCatcher.exe` in the project root. No NuGet restore is needed. Compiled binaries are distributed through GitHub Releases. To build the optional per-user installer, set `WIXBIN` to the folder containing WiX 3.14.1 candle.exe and light.exe, then run `installer\build.cmd` after building the EXE.
 
 ## Capture settings
 
@@ -59,6 +70,12 @@ The screen is encoded continuously into a bounded MPEG-TS ring in memory. Saving
 Changing duration, frame rate, quality, screen or audio sources resets the history. A disconnected audio device can interrupt capture. Check the device or disable its audio switch if the app keeps retrying. Use borderless windowed mode if an exclusive fullscreen game gives a blank capture.
 
 ## Gallery and sharing
+
+Open **Tüm klipler** for a maximized, scrollable view of the current folder. Use **Ctrl+F** to search names or dates, sort by name or date, and click a star to save a favorite. **Favoriler** filters the view. Only visible thumbnails are loaded into a bounded cache.
+
+Select a clip and use **Adı değiştir** or **F2** to rename the actual file. The app keeps its MP4 extension and refuses to overwrite another clip. Favorite paths are stored locally in `%LOCALAPPDATA%\ClipCatcher\favorites.txt`.
+
+![Library with sample clips](docs/library.png)
 
 - Double-click a clip to play it. Use **Dosyayı göster** to reveal the file in Explorer.
 - **İçe aktar** copies an existing MP4 into the current library. Changing the library folder leaves earlier files in place.
@@ -82,4 +99,6 @@ Clips stay local unless you share them. Export uses temporary media files in the
 | [Replay.cs](src/Replay.cs) | Screen capture, rolling video buffer and MP4 export |
 | [Audio.cs](src/Audio.cs) | WASAPI loopback and microphone buffers |
 | [Shortcut.cs](src/Shortcut.cs) | F12 handling and shortcut registration |
+| [Library.cs](src/Library.cs) | Large gallery, search, favorite clips and renaming |
+| [Uninstall.cs](src/Uninstall.cs) | Windows Installer integration and portable cleanup |
 | [Studio.cs](src/Studio.cs) and [Brand.cs](src/Brand.cs) | Gallery, notifications and interface drawing |

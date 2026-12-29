@@ -4,66 +4,80 @@ using System.Windows.Forms;
 
 partial class App
 {
-    // F12 is reserved by Windows for debuggers. Observe only its rising edge
-    // while replay is active. Always pass the event on to the foreground program.
-    delegate IntPtr KeyProc(int code, IntPtr msg, IntPtr data);
-    [DllImport("user32.dll", SetLastError = true)]
-    static extern IntPtr SetWindowsHookEx(int id, KeyProc callback, IntPtr module, uint thread);
+    // Windows reserves F12 for debuggers. Use normal WM_INPUT messages for that key.
+    // We never block input, install hooks or retain any other key data.
+    [StructLayout(LayoutKind.Sequential)]
+    struct RawDevice
+    {
+        public ushort UsagePage, Usage;
+        public uint Flags;
+        public IntPtr Target;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct KeyboardPacket
+    {
+        public uint Type, Size;
+        public IntPtr Device, Param;
+        public ushort Scan, Flags, Reserved, VirtualKey;
+        public uint Message, Extra;
+    }
     [DllImport("user32.dll")]
-    static extern bool UnhookWindowsHookEx(IntPtr hook);
+    static extern bool RegisterRawInputDevices([In] RawDevice[] devices, uint count, uint size);
     [DllImport("user32.dll")]
-    static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr msg, IntPtr data);
-    [DllImport("kernel32.dll")]
-    static extern IntPtr GetModuleHandle(string module);
+    static extern uint GetRawInputData(IntPtr input, uint command, out KeyboardPacket packet, ref uint bytes,
+                                       uint header);
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int key);
-    KeyProc handler;
-    IntPtr hook;
-    bool held;
-    double f12Time;
-    const int ClipMessage = 0x8000 + 17;
     static bool Down(Keys key)
     {
         return GetAsyncKeyState((int)key) < 0;
     }
-    IntPtr HandleF12(int code, IntPtr msg, IntPtr data)
+    bool raw, held;
+    bool Keyboard(bool enable)
     {
-        if (code == 0 && Marshal.ReadInt32(data) == (int)Keys.F12)
-        {
-            int m = (int)msg;
-            if (m == 0x101 || m == 0x105)
-                held = false;
-            if (!held && (m == 0x100 || m == 0x104))
-            {
-                held = true;
-                if (Down(Keys.ControlKey) == shortcut.HasFlag(Keys.Control) &&
-                    Down(Keys.Menu) == shortcut.HasFlag(Keys.Alt) &&
-                    Down(Keys.ShiftKey) == shortcut.HasFlag(Keys.Shift) && !Down(Keys.LWin) && !Down(Keys.RWin))
-                {
-                    f12Time = SoundRing.Now;
-                    PostMessage(Handle, ClipMessage, IntPtr.Zero, IntPtr.Zero);
-                }
-            }
-        }
-        return CallNextHookEx(hook, code, msg, data);
+        var d = new RawDevice { UsagePage = 1, Usage = 6, Flags = enable ? 0x100u : 1u,
+                                Target = enable ? Handle : IntPtr.Zero };
+        return RegisterRawInputDevices(new[] { d }, 1, (uint)Marshal.SizeOf(typeof(RawDevice)));
     }
     bool Bind(uint mods)
     {
         if ((shortcut & Keys.KeyCode) != Keys.F12)
             return RegisterHotKey(Handle, 1, mods, (uint)(shortcut & Keys.KeyCode));
         held = Down(Keys.F12);
-        handler = HandleF12;
-        hook = SetWindowsHookEx(13, handler, GetModuleHandle(null), 0);
-        return hook != IntPtr.Zero;
+        raw = Keyboard(true);
+        return raw;
     }
     void Unbind()
     {
-        if (hook != IntPtr.Zero)
+        if (raw)
         {
-            UnhookWindowsHookEx(hook);
-            hook = IntPtr.Zero;
+            Keyboard(false);
+            raw = false;
+            held = false;
         }
         else
             UnregisterHotKey(Handle, 1);
+    }
+    static readonly uint PacketSize = (uint)Marshal.SizeOf(typeof(KeyboardPacket));
+    void CheckF12(IntPtr input)
+    {
+        if (!raw || !bound || listening)
+            return;
+        KeyboardPacket packet;
+        uint size = PacketSize;
+        if (GetRawInputData(input, 0x10000003, out packet, ref size, (uint)(8 + 2 * IntPtr.Size)) != PacketSize ||
+            packet.Type != 1 || packet.VirtualKey != (ushort)Keys.F12)
+            return;
+        if ((packet.Flags & 1) != 0)
+        {
+            held = false;
+            return;
+        }
+        if (held)
+            return;
+        held = true;
+        if (Down(Keys.ControlKey) == shortcut.HasFlag(Keys.Control) && Down(Keys.Menu) == shortcut.HasFlag(Keys.Alt) &&
+            Down(Keys.ShiftKey) == shortcut.HasFlag(Keys.Shift) && !Down(Keys.LWin) && !Down(Keys.RWin))
+            SaveUntil(SoundRing.Now);
     }
 }
