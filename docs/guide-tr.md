@@ -18,7 +18,7 @@ Dosyalar imzasızdır. Windows uyarı gösterebilir. Anti-cheat uyumluluğu oyun
 
 Oyuna girmen gerekmez. Yakalama açıksa masaüstünü de kaydedebilirsin. F12 ilk kurulum kısayoludur. Geçerli kısayol Anında klip başlığının yanında görünür.
 
-- Klibin yanındaki **Sil** düğmesine tıkla veya klibi seçip Delete tuşuna bas. Dosya adını kontrol edip onayladığında klip Geri Dönüşüm Kutusu’na gönderilir. Bu özellik yerel sabit sürücülerde kullanılabilir.
+- Klibin yanındaki **çöp kutusu simgesine** tıkla veya klibi seçip Delete tuşuna bas. Dosya adını kontrol edip onayladığında klip Geri Dönüşüm Kutusu’na gönderilir. Bu özellik yerel sabit sürücülerde kullanılabilir.
 - Her başarılı kayıtta kısa bir bildirim çıkar. Özel tam ekran modundaki bazı oyunlar bildirimi örtebilir.
 - Kayıt klasörü pencerenin altındadır. Seçmediysen uygulama Videolar altında ClipCatcher klasörünü oluşturur. Klasörü Değiştir düğmesiyle seçebilirsin. Önceki klipler eski konumunda kalır.
 - Kliplerim, seçili klasördeki MP4 dosyalarını gösterir. Bir klibi seçip Oynat veya Dosyayı göster düğmesine basabilirsin. Başka bir konumdaki MP4 için İçe aktar düğmesi dosyayı kayıt klasörüne kopyalar. Dışarıdan eklenen dosyalarda Yenile düğmesini kullan.

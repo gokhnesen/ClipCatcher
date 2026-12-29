@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="{6CEE24E7-1CE8-4938-B1FB-6EFD484E0336}" Name="ClipCatcher" Language="1033" Version="1.3.0"
+  <Product Id="{41225412-7328-4011-AEA1-50C717F7E592}" Name="ClipCatcher" Language="1033" Version="1.3.1"
            Manufacturer="ClipCatcher" UpgradeCode="{CB234125-049A-4B31-9030-6ED975B1EA4E}">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of ClipCatcher is already installed." />

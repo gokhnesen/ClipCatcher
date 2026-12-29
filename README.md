@@ -8,7 +8,7 @@ Press **F12** to save the last **30 or 60 seconds** of your desktop as an MP4. C
 
 [Turkish guide](docs/guide-tr.md) · [Build from source](#build-from-source) · [Privacy](#privacy)
 
-![ClipCatcher with a full 30-second buffer and the gallery empty, using an example save path](docs/preview.png)
+![ClipCatcher with a full 30-second buffer and sample clips, using an example save path](docs/preview.png)
 
 ## Quick start
 
@@ -79,7 +79,7 @@ Select a clip and use **Adı değiştir** or **F2** to rename the actual file. T
 
 - Double-click a clip to play it. Use **Dosyayı göster** to reveal the file in Explorer.
 - **İçe aktar** copies an existing MP4 into the current library. Changing the library folder leaves earlier files in place.
-- Click **Sil** beside a clip or select a clip and press **Delete**. Review the file name and confirm to send it to the Windows Recycle Bin. This works on local fixed drives. Imported videos are copies, so deleting a copy leaves its original in place.
+- Click the trash icon beside a clip or select a clip and press **Delete**. Review the file name, date and size and confirm to send it to the Windows Recycle Bin. This works on local fixed drives. Imported videos are copies, so deleting a copy leaves its original in place.
 - Drag a clip into a Discord conversation, or use **Discord’a aktar** to copy a file reference to the clipboard and bring Discord forward. Choose the conversation, paste and review before sending. ClipCatcher never sends a message for you.
 
 ## Privacy

@@ -14,7 +14,41 @@ class Tile : Button
 {
     public Color Fill, Ink;
     public bool Chosen, Arrow, Switch;
-    bool hover;
+    bool hover, trash;
+    public void TrashAction(string hint)
+    {
+        trash = true;
+        AccessibleName = hint;
+        var help = new ToolTip { InitialDelay = 350, ReshowDelay = 100 };
+        help.SetToolTip(this, hint);
+        Disposed += (s, e) => help.Dispose();
+    }
+    static void DrawBin(Graphics g, Rectangle area, Color color)
+    {
+        var state = g.Save();
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TranslateTransform(area.Left + area.Width / 2f, area.Top + area.Height / 2f);
+        float scale = Math.Min(area.Width, area.Height) / 36f;
+        g.ScaleTransform(scale, scale);
+        using (var p = new Pen(color, 1.55f) { StartCap = LineCap.Round, EndCap = LineCap.Round,
+                                               LineJoin = LineJoin.Round })
+        {
+            g.DrawLine(p, -8, -5, 8, -5);
+            g.DrawLines(p, new[] { new Point(-3, -5), new Point(-2, -8), new Point(2, -8), new Point(3, -5) });
+            using (var path = new GraphicsPath())
+            {
+                path.AddLine(-6, -5, -5, 6);
+                path.AddBezier(-5, 6, -5, 8, -4, 8, -3, 8);
+                path.AddLine(-3, 8, 3, 8);
+                path.AddBezier(3, 8, 4, 8, 5, 8, 5, 6);
+                path.AddLine(5, 6, 6, -5);
+                g.DrawPath(p, path);
+            }
+            g.DrawLine(p, -2, -1, -2, 4);
+            g.DrawLine(p, 2, -1, 2, 4);
+        }
+        g.Restore(state);
+    }
     public Tile()
     {
         FlatStyle = FlatStyle.Flat;
@@ -51,6 +85,17 @@ class Tile : Button
     {
         var g = e.Graphics;
         g.Clear(BackColor);
+        if (trash)
+        {
+            bool hot = Enabled && (hover || (Focused && ShowFocusCues));
+            if (hot)
+                Box(g, ClientRectangle, Color.FromArgb(88, 49, 72), 20);
+            DrawBin(g, ClientRectangle,
+                    hot       ? Color.FromArgb(255, 174, 194)
+                    : Enabled ? Color.FromArgb(181, 173, 203)
+                              : Color.FromArgb(92, 86, 111));
+            return;
+        }
         Color f = Chosen ? Color.FromArgb(36, 65, 67) : Fill;
         if (hover && Enabled)
             f = ControlPaint.Light(f, .14f);
@@ -154,6 +199,10 @@ class Toast : Form
 }
 class Film : ListBox
 {
+    public static Color RowColor(bool active)
+    {
+        return active ? Color.FromArgb(68, 55, 99) : Color.FromArgb(45, 41, 64);
+    }
     public Bitmap[] frames = new Bitmap[4];
     public Film()
     {
@@ -172,8 +221,8 @@ class Film : ListBox
         var rect = e.Bounds;
         using (var brush = new SolidBrush(BackColor)) g.FillRectangle(brush, rect);
         rect.Inflate(0, -3);
-        bool active = e.Index == SelectedIndex;
-        Tile.Box(g, rect, active ? Color.FromArgb(68, 55, 99) : Color.FromArgb(45, 41, 64), 16);
+        bool active = (e.State & DrawItemState.Selected) != 0;
+        Tile.Box(g, rect, RowColor(active), 16);
         int h = rect.Height - 16, w = h * 16 / 9, x = w + 23;
         var r = new Rectangle(8, rect.Y + 8, w, h);
         if (frames[e.Index] != null)
@@ -183,11 +232,11 @@ class Film : ListBox
         var title = System.Text.RegularExpressions.Regex.IsMatch(f.Name, @"^(Klip|Clip)-\d{8}-\d{6}-\d{3}\.mp4$")
                         ? f.LastWriteTime.ToString("dd MMM yyyy   •   HH:mm:ss")
                         : Path.GetFileNameWithoutExtension(f.Name);
-        TextRenderer.DrawText(g, title, Font, new Rectangle(x, rect.Y + 12, rect.Width - x - 10, h / 2),
+        TextRenderer.DrawText(g, title, Font, new Rectangle(x, rect.Y + 12, rect.Width - x - 56, h / 2),
                               active ? App.mint : Color.White,
                               TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         TextRenderer.DrawText(g, "MP4     " + (f.Length / 1000000.0).ToString("0.00") + " MB", Font,
-                              new Rectangle(x, rect.Y + 12 + h / 2, rect.Width - x, h / 2), App.sub,
+                              new Rectangle(x, rect.Y + 12 + h / 2, rect.Width - x - 56, h / 2), App.sub,
                               TextFormatFlags.VerticalCenter);
     }
     public void ClearImages()
@@ -357,17 +406,44 @@ partial class App
         FileSystem.DeleteFile(current.FullName, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin,
                               UICancelOption.ThrowException);
     }
+    bool ConfirmRemoval(FileInfo file)
+    {
+        using (var win = new Form { Text = "ClipCatcher", Icon = Icon, FormBorderStyle = FormBorderStyle.FixedDialog,
+                                    MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
+                                    StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(456, 218),
+                                    BackColor = bg, ForeColor = Color.White, Font = Font }) using (var tips =
+                                                                                                       new ToolTip())
+        {
+            var title =
+                new Label { Text = "Klip silinsin mi?", Font = new Font("Segoe UI Semibold", 21, GraphicsUnit.Pixel),
+                            Bounds = new Rectangle(23, 18, 402, 34) };
+            var name = new Label { Text = file.Name, UseMnemonic = false, AutoEllipsis = true, ForeColor = lilac,
+                                   Bounds = new Rectangle(24, 63, 405, 25) };
+            var path = new Label { Text = file.LastWriteTime.ToString("dd MMM yyyy   HH:mm") + "    •    " +
+                                          (file.Length / 1000000d).ToString("0.00") + " MB",
+                                   UseMnemonic = false, AutoEllipsis = true, ForeColor = sub,
+                                   Bounds = new Rectangle(24, 89, 405, 24) };
+            var text = new Label { Text = "Klip Geri Dönüşüm Kutusu’na taşınacak.", ForeColor = sub,
+                                   Bounds = new Rectangle(24, 120, 409, 26) };
+            var cancel = new Tile { Text = "Vazgeç", Fill = field, Ink = Color.White,
+                                    Bounds = new Rectangle(175, 161, 112, 38), DialogResult = DialogResult.Cancel };
+            var confirm = new Tile { Text = "Klibi sil", Fill = Color.FromArgb(255, 173, 193), Ink = bg,
+                                     Bounds = new Rectangle(297, 161, 135, 38), DialogResult = DialogResult.OK };
+            tips.SetToolTip(name, file.Name);
+            tips.SetToolTip(path, file.FullName);
+            win.Controls.AddRange(new Control[] { title, name, path, text, cancel, confirm });
+            win.CancelButton = cancel;
+            win.ActiveControl = cancel;
+            return win.ShowDialog(DialogParent) == DialogResult.OK;
+        }
+    }
     void RemoveClip(FileInfo target)
     {
         if (target == null)
             return;
         string directory = cfg.Folder;
         int keep = page;
-        if (MessageBox.Show(DialogParent,
-                            "Bu klip Geri Dönüşüm Kutusu’na gönderilsin mi?\n\n" + target.Name + "\n" +
-                                (target.Length / 1000000.0).ToString("0.00") + " MB\n\n" + target.DirectoryName,
-                            "Klibi sil", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                            MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        if (!ConfirmRemoval(target))
             return;
         try
         {
@@ -497,17 +573,24 @@ partial class App
         catch
         {
         }
-        list = Add(new Film(), "", 450, 149, 362, 336);
+        list = Add(new Film(), "", 450, 149, 426, 336);
         list.BackColor = card;
         for (int i = 0; i < remove.Length; i++)
         {
             int row = i;
-            var b = Btn("Sil", 820, 174 + 84 * i, 56, 34, () => RemoveClip(remove[row].Tag as FileInfo));
-            b.Fill = Color.FromArgb(75, 43, 64);
-            b.Ink = Color.FromArgb(255, 172, 194);
+            var b = Btn("", 829, 173 + 84 * i, 36, 36, () => RemoveClip(remove[row].Tag as FileInfo));
+            b.TrashAction("Klibi sil");
+            b.BackColor = Film.RowColor(false);
+            b.BringToFront();
             b.Visible = false;
             remove[i] = b;
         }
+        list.SelectedIndexChanged += (s, e) =>
+        {
+            for (int i = 0; i < remove.Length; i++)
+                remove[i].BackColor = Film.RowColor(i == list.SelectedIndex);
+            list.Invalidate();
+        };
         list.KeyDown += (s, e) =>
         {
             if (e.KeyData == Keys.F2)

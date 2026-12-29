@@ -425,15 +425,16 @@ partial class App
                                       Open(grid.Current.FullName, true);
                               }),
                           btn("Discord’a aktar", 450, 674, 154, () => SendClip(grid.Current)),
-                          btn("Sil", 614, 674, 74, () => RemoveClip(grid.Current)) };
+                          btn("", 1086, 674, 38, () => RemoveClip(grid.Current)) };
         actions[0].Fill = lilac;
         actions[0].Ink = bg;
         actions[3].Fill = Color.FromArgb(96, 89, 211);
-        actions[4].Ink = Color.LightPink;
+        actions[4].TrashAction("Seçili klibi sil  •  Delete");
         foreach (var btnItem in actions)
             btnItem.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        actions[4].Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         detail = new Label { AutoEllipsis = true, ForeColor = sub, UseMnemonic = false };
-        put(detail, 705, 684, 420, 30);
+        put(detail, 630, 684, 438, 30);
         detail.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         grid.Changed = () =>
         {
