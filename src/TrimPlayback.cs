@@ -20,6 +20,9 @@ sealed class TrimPlayback : IDisposable
     readonly Timer timer = new Timer { Interval = 40 };
     string prepared, preparedOptions;
     double resume;
+    double? pendingSeek;
+    long lastSeek, mutedUntil;
+    static long Milliseconds { get { return (long)(System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency); } }
     bool playing, opening, building, disposed;
     bool restartAfterBuild;
 
@@ -44,6 +47,8 @@ sealed class TrimPlayback : IDisposable
         still.LocationChanged += (sender, args) => host.Bounds = still.Bounds;
         button.Click += (sender, args) => Toggle();
         timeline.SeekRequested += Seek;
+        timeline.DragEnded += CommitSeek;
+        timeline.UsesLivePreview = () => playing || opening;
         media.MediaOpened += (sender, args) =>
         {
             if (!opening)
@@ -54,7 +59,7 @@ sealed class TrimPlayback : IDisposable
             playing = true;
             timer.Start();
         };
-        media.MediaEnded += (sender, args) => Loop();
+        media.MediaEnded += (sender, args) => { if (!timeline.IsDragging && !pendingSeek.HasValue) Loop(); };
         media.MediaFailed += (sender, args) =>
         {
             Stop();
@@ -62,6 +67,10 @@ sealed class TrimPlayback : IDisposable
         };
         timer.Tick += (sender, args) =>
         {
+            long now = Milliseconds;
+            if (pendingSeek.HasValue && now - lastSeek >= 100) ApplySeek();
+            if (timeline.IsDragging || pendingSeek.HasValue || now < mutedUntil) return;
+            media.IsMuted = false;
             double position = media.Position.TotalSeconds;
             if (end() > start() && position >= end())
                 Loop();
@@ -78,6 +87,8 @@ sealed class TrimPlayback : IDisposable
                 Stop();
             else
             {
+                pendingSeek = null;
+                media.IsMuted = false;
                 media.Pause();
                 playing = false;
                 timer.Stop();
@@ -153,7 +164,13 @@ sealed class TrimPlayback : IDisposable
     {
         if (!playing)
             return;
-        if (end() > start()) Seek(start());
+        if (end() > start())
+        {
+            media.Position = TimeSpan.FromSeconds(start());
+            media.Play();
+            timeline.PlaybackPosition(start());
+            mutedUntil = Milliseconds + 70;
+        }
         else
         {
             media.Position = TimeSpan.Zero;
@@ -163,11 +180,27 @@ sealed class TrimPlayback : IDisposable
 
     void Seek(double position)
     {
-        resume = position < start() || position >= end() ? start() : position;
+        resume = Math.Max(start(), Math.Min(position, Math.Max(start(), end() - .08)));
         if (!playing) { if (!opening) Stop(); return; }
-        media.Position = TimeSpan.FromSeconds(resume);
+        pendingSeek = resume;
+        media.IsMuted = true;
+        if (!timeline.IsDragging) CommitSeek();
+    }
+
+    void ApplySeek()
+    {
+        if (!pendingSeek.HasValue) return;
+        media.Position = TimeSpan.FromSeconds(pendingSeek.Value);
+        pendingSeek = null;
+        lastSeek = Milliseconds;
+        mutedUntil = lastSeek + 75;
+    }
+
+    void CommitSeek()
+    {
+        if (!playing) return;
+        ApplySeek();
         media.Play();
-        timeline.PlaybackPosition(resume);
     }
 
     public void AudioChanged()
@@ -183,6 +216,9 @@ sealed class TrimPlayback : IDisposable
         if (disposed)
             return;
         opening = playing = false;
+        pendingSeek = null;
+        mutedUntil = 0;
+        media.IsMuted = false;
         timer.Stop();
         media.Close();
         media.Source = null;

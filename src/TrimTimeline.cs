@@ -20,6 +20,9 @@ sealed class TrimTimeline : Control
     int seeks;
     public event Action<double, double> RangeChanged;
     public event Action<double> SeekRequested;
+    public event Action DragEnded;
+    public Func<bool> UsesLivePreview;
+    public bool IsDragging { get { return drag != 0; } }
     public double Position
     {
         get {
@@ -160,7 +163,7 @@ sealed class TrimTimeline : Control
         seeks++;
         time.Text = Stamp(cursor) + " / " + Stamp(duration);
         seekTimer.Stop();
-        seekTimer.Start();
+        if (UsesLivePreview == null || !UsesLivePreview()) seekTimer.Start();
         Invalidate();
     }
 
@@ -197,6 +200,14 @@ sealed class TrimTimeline : Control
         MovePointer(e.X);
         drag = 0;
         Capture = false;
+        if (DragEnded != null) DragEnded();
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (Capture || drag == 0) return;
+        drag = 0;
+        if (DragEnded != null) DragEnded();
     }
     void MovePointer(int x)
     {
