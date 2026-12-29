@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 enum VideoMode
 {
@@ -14,7 +16,40 @@ static class VideoEncoder
 {
     public static readonly string[] Labels = { "Otomatik", "NVIDIA NVENC", "AMD AMF", "Intel Quick Sync",
                                                "İşlemci • x264" };
-    public static VideoMode[] Candidates(int choice)
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct DisplayDevice
+    {
+        public int Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Description;
+        public int Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string HardwareId;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string RegistryKey;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern bool EnumDisplayDevices(string device, int index, ref DisplayDevice info, uint flags);
+
+    // A display's PCI vendor is a hint only. The capture pipeline still has to deliver frames.
+    internal static string DisplayId(int screen)
+    {
+        var displays = Screen.AllScreens;
+        if (screen < 0 || screen >= displays.Length)
+            return "";
+        var d = new DisplayDevice { Size = Marshal.SizeOf(typeof(DisplayDevice)) };
+        for (int i = 0; EnumDisplayDevices(null, i, ref d, 0); i++)
+            if (string.Equals(d.Name, displays[screen].DeviceName, StringComparison.OrdinalIgnoreCase))
+                return d.HardwareId ?? "";
+        return "";
+    }
+    public static VideoMode[] Candidates(int choice, int screen = 0)
+    {
+        return Order(choice, choice == 0 ? DisplayId(screen) : "");
+    }
+    internal static VideoMode[] Order(int choice, string hardwareId)
     {
         switch (choice)
         {
@@ -27,6 +62,12 @@ static class VideoEncoder
         case 4:
             return new[] { VideoMode.Cpu };
         default:
+            if (hardwareId.IndexOf("VEN_1002", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new[] { VideoMode.Amd,   VideoMode.AmdCopy,    VideoMode.Nvidia,
+                               VideoMode.Intel, VideoMode.NvidiaCopy, VideoMode.Cpu };
+            if (hardwareId.IndexOf("VEN_8086", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new[] { VideoMode.Intel,      VideoMode.Nvidia,  VideoMode.Amd,
+                               VideoMode.NvidiaCopy, VideoMode.AmdCopy, VideoMode.Cpu };
             return new[] { VideoMode.Nvidia,     VideoMode.Amd,     VideoMode.Intel,
                            VideoMode.NvidiaCopy, VideoMode.AmdCopy, VideoMode.Cpu };
         }

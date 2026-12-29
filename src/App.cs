@@ -152,7 +152,6 @@ partial class App : Form
                                  ApplySettings();
                              }) { Fill = field, Ink = lilac };
         Add(encoder, encoder.Text, 263, 24, 232, 38);
-        choices = VideoEncoder.Candidates(encoder.SelectedIndex);
         status = Txt("●   Beklemede", 540, 30, 356, 16, mint);
         status.TextAlign = ContentAlignment.TopRight;
         Txt("Anında klip", 44, 103, 182, 21, Color.White);
@@ -179,6 +178,7 @@ partial class App : Form
         for (int i = 0; i < monitors.Length; i++)
             monitors[i] = "Ekran " + (i + 1);
         screen = Choice("Tam ekran", 237, 235, 147, cfg.Screen, monitors);
+        choices = VideoEncoder.Candidates(encoder.SelectedIndex, screen.SelectedIndex);
         Txt("Ses kaynakları", 46, 330, 300, 14, sub);
         sys = Source("Sistem sesi", 46, cfg.SystemAudio);
         mic = Source("Mikrofon", 219, cfg.Mic);
@@ -354,7 +354,7 @@ partial class App : Form
     void ApplySettings()
     {
         Persist();
-        choices = VideoEncoder.Candidates(cfg.Encoder);
+        choices = VideoEncoder.Candidates(cfg.Encoder, cfg.Screen);
         candidate = 0;
         if (engine != null && engine.Busy)
         {
@@ -372,7 +372,7 @@ partial class App : Form
             engine = new Replay(cfg.Duration == 0 ? 30 : 60, cfg.Rate == 0 ? 30 : 60, cfg.Quality, cfg.SystemAudio,
                                 cfg.Mic, cfg.Folder, cfg.Screen, false, choices[candidate]);
             probing = true;
-            encoder.Text = VideoEncoder.Name(choices[candidate]) + " …";
+            encoder.Text = "Deneniyor • " + VideoEncoder.Name(choices[candidate]);
             if (bound)
                 note.Text = KeyName() + " son " + (cfg.Duration == 0 ? 30 : 60) +
                             " saniyeyi kaydeder. Tamamen kapatmak için sistem tepsisinden Çıkış’ı seç.";
@@ -397,6 +397,7 @@ partial class App : Form
     {
         StopBuffer();
         retryAt = SoundRing.Now + 6;
+        encoder.Text = VideoEncoder.Labels[cfg.Encoder];
         status.Text = "●  Yeniden deneniyor";
         tray.Text = "ClipCatcher • Yeniden deneniyor";
         if (lastError != error)

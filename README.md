@@ -28,7 +28,7 @@ ClipCatcher is unsigned. Windows may display a publisher warning. You can check 
 
 ## Encoder selection
 
-Leave the top dropdown on **Otomatik** to try hardware encoding first. The label shows the encoder that starts producing frames. If no hardware path works, the app tries CPU encoding. You can also select a vendor explicitly. A manual selection stays with that vendor.
+Leave the top dropdown on **Otomatik** to try hardware encoding first. ClipCatcher checks the selected display’s vendor ID to decide which encoder to try first. For a display connected to an AMD adapter it tries AMF first. On hybrid systems the connected display may use the integrated GPU. The label shows the active encoder after one second of encoded video. If no hardware path works, the app tries CPU encoding. You can also select a vendor explicitly. A manual selection stays with that vendor.
 
 | Selection | FFmpeg encoder | Validation |
 | --- | --- | --- |
@@ -62,6 +62,7 @@ Changing duration, frame rate, quality, screen or audio sources resets the histo
 
 - Double-click a clip to play it. Use **Dosyayı göster** to reveal the file in Explorer.
 - **İçe aktar** copies an existing MP4 into the current library. Changing the library folder leaves earlier files in place.
+- Click **Sil** beside a clip or select a clip and press **Delete**. Review the file name and confirm to send it to the Windows Recycle Bin. This works on local fixed drives. Imported videos are copies, so deleting a copy leaves its original in place.
 - Drag a clip into a Discord conversation, or use **Discord’a aktar** to copy a file reference to the clipboard and bring Discord forward. Choose the conversation, paste and review before sending. ClipCatcher never sends a message for you.
 
 ## Privacy

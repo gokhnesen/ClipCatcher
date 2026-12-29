@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.Threading;
 using System.Runtime.InteropServices;
 using System.Collections.Specialized;
+using Microsoft.VisualBasic.FileIO;
 
 class Tile : Button
 {
@@ -203,6 +204,7 @@ partial class App
 {
     static Color card = Color.FromArgb(33, 30, 48), field = Color.FromArgb(53, 49, 73);
     Film list;
+    readonly Tile[] remove = new Tile[4];
     Tile play, share, locate, prev, next;
     Label count, pageText;
     Welcome empty;
@@ -335,7 +337,54 @@ partial class App
             Tell(e.Message);
         }
     }
+    internal static void RecycleClip(FileInfo target, string directory)
+    {
+        string folder = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar);
+        if (!string.Equals(target.DirectoryName.TrimEnd(Path.DirectorySeparatorChar), folder,
+                           StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(target.Extension, ".mp4", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Seçilen dosya kayıt klasörüne ait değil.");
+        if (target.FullName.StartsWith(@"\\") ||
+            new DriveInfo(Path.GetPathRoot(target.FullName)).DriveType != DriveType.Fixed)
+            throw new IOException("Bu konumda Geri Dönüşüm Kutusu kullanılamıyor. Dosyayı göster seçeneğini kullan.");
+        var current = new FileInfo(target.FullName);
+        if (!current.Exists || current.Length != target.Length || current.LastWriteTimeUtc != target.LastWriteTimeUtc ||
+            (current.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Dosya değişti veya taşındı. Galeriyi yenile.");
+        FileSystem.DeleteFile(current.FullName, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin,
+                              UICancelOption.ThrowException);
+    }
+    void RemoveClip(FileInfo target)
+    {
+        if (target == null)
+            return;
+        string directory = cfg.Folder;
+        int keep = page;
+        if (MessageBox.Show(this,
+                            "Bu klip Geri Dönüşüm Kutusu’na gönderilsin mi?\n\n" + target.Name + "\n" +
+                                (target.Length / 1000000.0).ToString("0.00") + " MB\n\n" + target.DirectoryName,
+                            "Klibi sil", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                            MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+        try
+        {
+            RecycleClip(target, directory);
+            LoadClips(keep);
+            Tell("Geri Dönüşüm Kutusu’na taşındı  •  " + target.Name);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e)
+        {
+            Tell(e.Message);
+        }
+    }
     void RefreshClips()
+    {
+        LoadClips(0);
+    }
+    void LoadClips(int requestedPage)
     {
         try
         {
@@ -354,7 +403,7 @@ partial class App
             clips = new FileInfo[0];
             Tell(e.Message);
         }
-        page = 0;
+        page = Math.Max(0, Math.Min(requestedPage, (clips.Length - 1) / 4));
         DrawPage();
     }
     void DrawPage()
@@ -369,6 +418,13 @@ partial class App
         if (files.Length > 0)
             list.SelectedIndex = 0;
         list.EndUpdate();
+        for (int i = 0; i < remove.Length; i++)
+        {
+            var button = remove[i];
+            button.Visible = i < files.Length;
+            button.Tag = i < files.Length ? files[i] : null;
+            button.AccessibleName = i < files.Length ? "Sil • " + files[i].Name : "Sil";
+        }
         list.Invalidate();
         count.Text = clips.Length + " video";
         prev.Enabled = page > 0;
@@ -424,8 +480,25 @@ partial class App
         count = Txt("", 562, 110, 108, 14, sub);
         Btn("İçe aktar", 676, 101, 99, 34, Import);
         Btn("Yenile", 783, 101, 93, 34, RefreshClips);
-        list = Add(new Film(), "", 450, 149, 426, 336);
+        list = Add(new Film(), "", 450, 149, 362, 336);
         list.BackColor = card;
+        for (int i = 0; i < remove.Length; i++)
+        {
+            int row = i;
+            var b = Btn("Sil", 820, 174 + 84 * i, 56, 34, () => RemoveClip(remove[row].Tag as FileInfo));
+            b.Fill = Color.FromArgb(75, 43, 64);
+            b.Ink = Color.FromArgb(255, 172, 194);
+            b.Visible = false;
+            remove[i] = b;
+        }
+        list.KeyDown += (s, e) =>
+        {
+            if (e.KeyData == Keys.Delete && Current != null)
+            {
+                e.SuppressKeyPress = true;
+                RemoveClip(Current);
+            }
+        };
         empty = Add(new Welcome() { Shortcut = KeyName }, "", 450, 149, 426, 336);
         empty.BringToFront();
         list.DoubleClick += (s, e) =>
