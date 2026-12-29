@@ -11,6 +11,7 @@ public class Options
 {
     public int Duration = 0, Rate = 0, Quality = 0, Screen = 0;
     public bool SystemAudio = true, Mic = true;
+    public int Encoder;
     public Keys Hotkey = Keys.F12;
     public string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ClipCatcher");
 }
@@ -29,7 +30,10 @@ partial class App : Form
     Options cfg = new Options();
     Replay engine;
     NotifyIcon tray = new NotifyIcon();
-    Picker duration, rate, quality, screen;
+    Picker duration, rate, quality, screen, encoder;
+    VideoMode[] choices;
+    int candidate;
+    bool probing;
     Tile sys, mic, save, key;
     Label status, note, info;
     Panel bar;
@@ -141,7 +145,14 @@ partial class App : Form
         StartPosition = FormStartPosition.CenterScreen;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Txt("ClipCatcher", 84, 21, 180, 28, Color.White);
-        Txt("NVENC   •   H.264", 261, 34, 180, 13, lilac);
+        encoder = new Picker(VideoEncoder.Labels, cfg.Encoder,
+                             () =>
+                             {
+                                 candidate = 0;
+                                 ApplySettings();
+                             }) { Fill = field, Ink = lilac };
+        Add(encoder, encoder.Text, 263, 24, 232, 38);
+        choices = VideoEncoder.Candidates(encoder.SelectedIndex);
         status = Txt("●   Beklemede", 540, 30, 356, 16, mint);
         status.TextAlign = ContentAlignment.TopRight;
         Txt("Anında klip", 44, 103, 182, 21, Color.White);
@@ -237,7 +248,7 @@ partial class App : Form
                 Hide();
             }
         };
-        timer.Interval = 300;
+        timer.Interval = 500;
         timer.Tick += (s, e) => UpdateState();
         timer.Start();
         note.Text = "Klip hazırlanıyor…";
@@ -248,6 +259,7 @@ partial class App : Form
         WindowState = FormWindowState.Normal;
         Activate();
         RefreshClips();
+        UpdateState();
     }
     void ChooseFolder()
     {
@@ -266,6 +278,7 @@ partial class App : Form
         cfg.Rate = rate.SelectedIndex;
         cfg.Screen = screen.SelectedIndex;
         cfg.Quality = quality.SelectedIndex;
+        cfg.Encoder = encoder.SelectedIndex;
         cfg.Hotkey = shortcut;
         cfg.SystemAudio = sys.Chosen;
         cfg.Mic = mic.Chosen;
@@ -341,6 +354,8 @@ partial class App : Form
     void ApplySettings()
     {
         Persist();
+        choices = VideoEncoder.Candidates(cfg.Encoder);
+        candidate = 0;
         if (engine != null && engine.Busy)
         {
             pending = true;
@@ -355,7 +370,9 @@ partial class App : Form
         try
         {
             engine = new Replay(cfg.Duration == 0 ? 30 : 60, cfg.Rate == 0 ? 30 : 60, cfg.Quality, cfg.SystemAudio,
-                                cfg.Mic, cfg.Folder, cfg.Screen);
+                                cfg.Mic, cfg.Folder, cfg.Screen, false, choices[candidate]);
+            probing = true;
+            encoder.Text = VideoEncoder.Name(choices[candidate]) + " …";
             if (bound)
                 note.Text = KeyName() + " son " + (cfg.Duration == 0 ? 30 : 60) +
                             " saniyeyi kaydeder. Tamamen kapatmak için sistem tepsisinden Çıkış’ı seç.";
@@ -404,8 +421,23 @@ partial class App : Form
         string error = engine.Error;
         if (error != null && !engine.Busy)
         {
+            if (engine.VideoFailed && candidate + 1 < choices.Length && engine.Seconds < 1)
+            {
+                candidate++;
+                StopBuffer();
+                retryAt = SoundRing.Now;
+                return;
+            }
+            candidate = 0;
             Retry(error);
             return;
+        }
+        if (probing && engine.Seconds >= 1)
+        {
+            probing = false;
+            encoder.Text = (cfg.Encoder == 0 ? "Oto • " : "") + VideoEncoder.Name(choices[candidate]);
+            if (choices[candidate] == VideoMode.Cpu)
+                Tell("İşlemciyle kayıt açık. CPU yükünü azaltmak için 30 FPS kullanabilirsin.");
         }
         if (engine.Seconds >= 1 && lastError != null)
         {
@@ -415,9 +447,12 @@ partial class App : Form
         double sec = engine.Seconds;
         int total = cfg.Duration == 0 ? 30 : 60;
         int count = Math.Min(total, (int)Math.Floor(sec));
+        timer.Interval = sec >= total ? 1000 : 500;
+        save.Enabled = traySave.Enabled = sec >= 1 && !engine.Busy;
+        if (!Visible)
+            return;
         status.Text = "●  " + (sec >= total ? "Hazır" : "Geçmiş birikiyor") + "     " + count + " / " + total + " sn";
         bar.Width = (int)(bar.Parent.Width * sec / total);
-        save.Enabled = traySave.Enabled = sec >= 1 && !engine.Busy;
     }
     void Save()
     {
@@ -501,7 +536,15 @@ partial class App : Form
             }
             SetProcessDPIAware();
             Application.EnableVisualStyles();
-            Application.Run(new App());
+            try
+            {
+                if (EncoderSetup.Ensure())
+                    Application.Run(new App());
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(error.Message, "ClipCatcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
     }
 }

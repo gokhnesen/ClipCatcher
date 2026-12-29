@@ -1,6 +1,10 @@
 # ClipCatcher
 
-Press **F12** to save the last **30 or 60 seconds** of your desktop as an MP4. ClipCatcher keeps a rolling history in memory and uses NVIDIA NVENC to encode the screen. There is no recording session to start before a match.
+**[Download ClipCatcher.exe for Windows x64](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.exe)** · [Release notes and checksum](https://github.com/gokhnesen/ClipCatcher/releases/latest)
+
+Windows 11 x64 · NVIDIA / AMD / Intel / CPU · No terminal or build tools required
+
+Press **F12** to save the last **30 or 60 seconds** of your desktop as an MP4. ClipCatcher keeps a rolling history in memory and automatically selects an H.264 encoder. There is no recording session to start before a match.
 
 [Turkish guide](docs/guide-tr.md) · [Build from source](#build-from-source) · [Privacy](#privacy)
 
@@ -8,28 +12,36 @@ Press **F12** to save the last **30 or 60 seconds** of your desktop as an MP4. C
 
 ## Quick start
 
-1. Install the requirements below and build the app.
-2. Open **ClipCatcher.exe**. The interface is in Turkish. Capture starts immediately, including **system audio and the microphone by default**. Toggle **Sistem sesi** or **Mikrofon** to turn either off.
+1. Download the EXE above. If you are updating, exit the old version using **Çıkış** in the system tray before opening the new file.
+2. Open **ClipCatcher.exe**. If FFmpeg is missing, select **Download and open** (**İndir ve aç**) to fetch it once. The main interface is in Turkish. As soon as FFmpeg is available, capture starts automatically, including **system audio and the microphone by default**. Toggle **Sistem sesi** or **Mikrofon** to turn either off.
 3. When **Hazır** appears, press **F12** to save the preceding window of video. You can also press it early, after the first second, to save the available history.
 4. Find the result in **Kliplerim** or open **Klasörü aç**. New installations use the **ClipCatcher** folder under Windows Videos.
 5. Closing the window keeps the app running in the system tray. Right-click the tray icon and choose **Çıkış** to stop capture and exit.
 
 Click the hotkey button to rebind it. Some games and browsers also use F12. If both actions fire, choose a different function key or a combination such as Ctrl+Shift+F9.
 
+### First launch
+
+The app looks for FFmpeg next to the EXE, in its own cache, in Gyan FFmpeg WinGet installations and on PATH. If needed, the first-run dialog offers a one-time download of the [Gyan FFmpeg 9.1 Essentials package](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) (119 MB). It verifies the archive and executable against pinned SHA-256 hashes, then stores only the executable under `%LOCALAPPDATA%\ClipCatcher\tools\9.1`. You can cancel and provide your own trusted build with `ddagrab` and one of the encoders below instead.
+
+ClipCatcher is unsigned. Windows may display a publisher warning. You can check the SHA-256 against the release or build from the source below.
+
+## Encoder selection
+
+Leave the top dropdown on **Otomatik** to try hardware encoding first. The label shows the encoder that starts producing frames. If no hardware path works, the app tries CPU encoding. You can also select a vendor explicitly. A manual selection stays with that vendor.
+
+| Selection | FFmpeg encoder | Validation |
+| --- | --- | --- |
+| NVIDIA NVENC | `h264_nvenc` | Tested on Windows 11 with NVIDIA hardware |
+| AMD AMF | `h264_amf` | Experimental. Requires a compatible AMD GPU and driver. Hardware validation pending. |
+| Intel Quick Sync | `h264_qsv` | Experimental. Requires an enabled QSV-capable GPU and driver. Hardware validation pending. |
+| CPU | `libx264` | Tested. Higher CPU usage is possible, especially at 60 FPS. |
+
+For a hybrid laptop, Auto can retry with video frames copied through system memory. CPU encoding still requires a display that Windows Desktop Duplication can capture. Changing encoders clears the history.
+
 ## Build from source
 
-Use 64-bit Windows with an NVIDIA GPU that supports H.264 NVENC, a compatible driver and the .NET Framework 4.x compiler. The app has been tested on Windows 11. It has no CPU encoder fallback.
-
-Install an FFmpeg build with **ddagrab** and **h264_nvenc**. A Windows installation option is `winget install --id Gyan.FFmpeg.Essentials -e`. Alternatively, put a trusted `ffmpeg.exe` next to the built executable. The app checks its own directory, Gyan FFmpeg installations under WinGet and then PATH.
-
-From the repository root, run these commands in PowerShell.
-
-```powershell
-.\src\build.cmd
-.\ClipCatcher.exe
-```
-
-The build uses the Windows Framework64 C# compiler. No NuGet restore is needed. FFmpeg and compiled executables are excluded from the repository.
+For contributors, double-click `src\build.cmd` on Windows with the .NET Framework 4.x x64 compiler installed. The script produces `ClipCatcher.exe` in the project root. No NuGet restore is needed. Compiled binaries are distributed through GitHub Releases.
 
 ## Capture settings
 
@@ -62,6 +74,9 @@ Clips stay local unless you share them. Export uses temporary media files in the
 
 | File | Responsibility |
 | --- | --- |
+| [Setup.cs](src/Setup.cs) | First-run FFmpeg detection, download and verification |
+| [VideoEncoder.cs](src/VideoEncoder.cs) | Encoder selection and FFmpeg video options |
+| [History.cs](src/History.cs) | Bounded video blocks and export snapshots |
 | [App.cs](src/App.cs) | Settings, tray lifecycle and automatic capture |
 | [Replay.cs](src/Replay.cs) | Screen capture, rolling video buffer and MP4 export |
 | [Audio.cs](src/Audio.cs) | WASAPI loopback and microphone buffers |

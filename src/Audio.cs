@@ -98,8 +98,8 @@ class SoundRing
             c.Service(ref id, out cap);
             c.Start();
             Ready = true;
-            float[] floats = new float[rate * input];
-            short[] pcm = new short[rate * input];
+            float[] floats = fp ? new float[rate * input / 4] : null;
+            short[] pcm = fp ? null : new short[rate * input / 4];
             long cursor = -1, cleared = 0;
             while (!Quit)
             {
@@ -123,7 +123,7 @@ class SoundRing
                 cap.Next(out n);
                 if (n == 0)
                 {
-                    Thread.Sleep(15);
+                    Thread.Sleep(32);
                     continue;
                 }
                 IntPtr data;
@@ -146,18 +146,29 @@ class SoundRing
                     lock (ring)
                     {
                         int dst = (int)(at % (seconds * rate)) * channels * 2;
-                        for (int i = 0; i < n; i++)
+                        if (fp && channels == input && dst + n * channels * 2 <= ring.Length)
                         {
-                            for (int j = 0; j < channels; j++)
+                            for (int k = 0; k < n * channels; k++)
                             {
-                                int k = i * input + Math.Min(j, input - 1);
-                                int v = fp ? Math.Max(-32768, Math.Min(32767, (int)(floats[k] * 32767))) : pcm[k];
-                                ring[dst++] = (byte)v;
-                                ring[dst++] = (byte)(v >> 8);
+                                float sample = floats[k];
+                                int value = sample >= 1 ? 32767 : sample <= -1 ? -32768 : (int)(sample * 32767);
+                                ring[dst++] = (byte)value;
+                                ring[dst++] = (byte)(value >> 8);
                             }
-                            if (dst == ring.Length)
-                                dst = 0;
                         }
+                        else
+                            for (int i = 0; i < n; i++)
+                            {
+                                for (int j = 0; j < channels; j++)
+                                {
+                                    int k = i * input + Math.Min(j, input - 1);
+                                    int v = fp ? Math.Max(-32768, Math.Min(32767, (int)(floats[k] * 32767))) : pcm[k];
+                                    ring[dst++] = (byte)v;
+                                    ring[dst++] = (byte)(v >> 8);
+                                }
+                                if (dst == ring.Length)
+                                    dst = 0;
+                            }
                         Samples += n;
                     }
                 }
@@ -186,14 +197,21 @@ class SoundRing
     {
         int stride = channels * 2, offset = (int)((long)(start * rate) % (rate * seconds)) * stride;
         int count = (int)(length * rate) * stride;
-        byte[] bytes = new byte[count];
-        lock (ring)
+        // Three seconds of wrap margin keep this window stable during export.
+        byte[] bytes = new byte[65536];
+        using (var output = File.Create(file))
         {
-            int part = Math.Min(count, ring.Length - offset);
-            Buffer.BlockCopy(ring, offset, bytes, 0, part);
-            Buffer.BlockCopy(ring, 0, bytes, part, count - part);
+            while (count > 0)
+            {
+                if (Now - start >= seconds - 1)
+                    throw new IOException("Ses geçmişi yenilendi. Kaydı tekrar dene.");
+                int part = Math.Min(Math.Min(bytes.Length, count), ring.Length - offset);
+                lock (ring) Buffer.BlockCopy(ring, offset, bytes, 0, part);
+                output.Write(bytes, 0, part);
+                count -= part;
+                offset = (offset + part) % ring.Length;
+            }
         }
-        File.WriteAllBytes(file, bytes);
         return " -f s16le -ar " + rate + " -ac " + channels + " -i \"" + file + "\"";
     }
 }

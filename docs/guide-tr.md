@@ -1,6 +1,6 @@
-# ClipCatcher • Windows 11 / NVIDIA
+# ClipCatcher • Windows 11 x64
 
-ClipCatcher.exe dosyasını aç. Açılışta seçili ekran ve etkin ses kaynakları otomatik olarak belleğe alınır. F12 dahil seçilen kısayol yalnızca geçmişi kaydeder. Tamamen kapatmak için sistem tepsisindeki ClipCatcher simgesine sağ tıkla ve Çıkış seçeneğini kullan. Bu bilgisayarda yüklü FFmpeg ve NVIDIA NVENC kullanılır. Uygulama herhangi bir sunucuya yükleme yapmaz.
+[ClipCatcher.exe dosyasını indir](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.exe) ve çift tıkla. PowerShell gerekmez. FFmpeg eksikse ilk açılışta **İndir ve aç** seçeneğiyle 119 MB boyutundaki paket indirilir ve doğrulanır. Önceki sürüm çalışıyorsa önce sistem tepsisinden Çıkış seçeneğini kullan. Açılışta seçili ekran ve etkin ses kaynakları otomatik olarak belleğe alınır. F12 dahil seçilen kısayol yalnızca geçmişi kaydeder. Tamamen kapatmak için sistem tepsisindeki ClipCatcher simgesine sağ tıkla ve Çıkış seçeneğini kullan. Üstteki listeden Otomatik, NVIDIA NVENC, AMD AMF, Intel Quick Sync veya işlemci seçilebilir. Otomatik modda uygun donanım bulunamazsa işlemci kullanılır. AMD ve Intel desteği deneyseldir ve bu kartlarda henüz sınanmadı. İşlemciyle kayıt daha fazla CPU kullanabilir. Uygulama herhangi bir sunucuya yükleme yapmaz.
 
 ## Galeri ve Discord
 
@@ -22,9 +22,9 @@ Oyuna girmen gerekmez. Yakalama açıksa masaüstünü de kaydedebilirsin. F12 i
 
 ## Teknik notlar
 
-- Ekran, Direct3D 11 Desktop Duplication üzerinden H.264 NVENC ile kodlanır. Ses, WASAPI üzerinden alınır. MP4 dosyasında sesler tek AAC kanal grubunda birleştirilir. Mikrofon izni yoksa Windows gizlilik ayarlarını kontrol et veya mikrofonu kapat.
+- Ekran, Direct3D 11 Desktop Duplication üzerinden H.264 ile kodlanır. Ses, WASAPI üzerinden alınır. MP4 dosyasında sesler tek AAC kanal grubunda birleştirilir. Mikrofon izni yoksa Windows gizlilik ayarlarını kontrol et veya mikrofonu kapat.
 - Discord modunda son dosya 20.000.000 bayttan küçük olmalıdır. Sınır aşılırsa uygulama daha düşük bit hızıyla tekrar dener. Normal kayıtta görüntü tekrar kodlanmaz.
 - Bellek kullanımı kaliteye ve süreye bağlıdır. Yüksek modda 60 saniye daha fazla RAM kullanır. Kaydetme sırasında geçici video ve ses dosyaları Windows geçici klasörüne yazılır, işlem sonunda silinir. Beklenmedik kapanmada geçici dosyalar kalabilir.
 - Ekran sırası DXGI çıkış sırasıdır. Bazı tam ekran oyunlarda görüntü kesilirse kenarlıksız pencere modunu dene. Korumalı içerik kaydedilemeyebilir.
 - Ayarlar %LOCALAPPDATA%\ClipCatcher\settings.xml konumundadır. Windows ile otomatik başlatma yapılmaz.
-- Kaynak kod src klasöründe. Uygulama kapalıyken src\build.cmd ile .NET Framework 4.x x64 derleyicisini kullanarak yeniden derleyebilirsin. FFmpeg bu pakete dahil değildir. Arama sırası uygulama klasörü, WinGet Gyan.FFmpeg kurulumu ve PATH şeklindedir. ddagrab ve h264_nvenc desteği gerekir.
+- Kaynak kod src klasöründe. Uygulama kapalıyken src\build.cmd ile .NET Framework 4.x x64 derleyicisini kullanarak yeniden derleyebilirsin. FFmpeg bu pakete dahil değildir. Arama sırası uygulama klasörü, uygulamanın FFmpeg önbelleği, WinGet Gyan.FFmpeg kurulumu ve PATH şeklindedir. ddagrab ve seçilen H.264 kodlayıcısı desteği gerekir.

@@ -7,31 +7,17 @@ using System.Text;
 
 class Replay : IDisposable
 {
-    public static string FF
-    {
-        get {
-            string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ffmpeg.exe");
-            if (File.Exists(local))
-                return local;
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                       @"Microsoft\WinGet\Packages");
-            if (Directory.Exists(path))
-                foreach (string dir in Directory.GetDirectories(path, "Gyan.FFmpeg*"))
-                    foreach (string item in Directory.GetFiles(dir, "ffmpeg.exe", SearchOption.AllDirectories))
-                        return item;
-            return "ffmpeg.exe";
-        }
-    }
     public static ProcessStartInfo Info(string args)
     {
-        return new ProcessStartInfo(FF, "-hide_banner -loglevel error -nostdin " + args) {
+        return new ProcessStartInfo(EncoderSetup.Executable, "-hide_banner -loglevel error -nostdin " + args) {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
         };
     }
     readonly int duration, fps, limit;
+    readonly VideoMode encoder;
     public string Folder;
     readonly List<SoundRing> tracks = new List<SoundRing>();
-    readonly byte[] data;
+    readonly History data;
     readonly Process proc = new Process();
     readonly object gate = new object();
     readonly Queue<Tuple<long, long>> keys = new Queue<Tuple<long, long>>();
@@ -46,6 +32,12 @@ class Replay : IDisposable
     volatile bool stopped;
     public volatile bool Busy;
     volatile string failure;
+    public bool VideoFailed
+    {
+        get {
+            return failure != null || (!stopped && SoundRing.Now - last > 8);
+        }
+    }
     public string Error
     {
         get {
@@ -75,20 +67,17 @@ class Replay : IDisposable
             return tracks.Count > 0? tracks[0].Samples : 0;
         }
     }
-    public Replay(int sec, int hz, int quality, bool system, bool mic, string output, int screen = 0, bool demo = false)
+    public Replay(int sec, int hz, int quality, bool system, bool mic, string output, int screen = 0, bool demo = false,
+                  VideoMode mode = VideoMode.Nvidia)
     {
         duration = sec;
         fps = hz;
         Folder = output;
         limit = quality == 2 ? 0 : quality == 0 ? 20 : 10;
         int kbps = limit == 0 ? 12000 : (int)(limit * 7200.0 / sec) - (system || mic ? 128 : 0);
-        data = new byte[(int)(kbps * 125L * (sec + 4) * 1.24)];
-        string source = demo
-                            ? "-re -f lavfi -i testsrc2=s=1280x720:r=" + hz
-                            : "-filter_complex \"ddagrab=output_idx=" + screen + ":framerate=" + hz + ":draw_mouse=1\"";
-        proc.StartInfo = Info(source + " -an -c:v h264_nvenc -preset p3 -tune ll -rc cbr -b:v " + kbps + "k -bufsize " +
-                              (kbps / 2) + "k -g " + (hz / 2) + " -bf 0 -delay 0 -zerolatency 1 -no-scenecut 1 -r " +
-                              hz + " -fps_mode cfr -f mpegts -muxdelay 0 -pat_period 1000 -flush_packets 1 pipe:1");
+        data = new History((long)(kbps * 125L * (sec + 4) * 1.24));
+        encoder = mode;
+        proc.StartInfo = Info(VideoEncoder.Capture(mode, screen, hz, kbps, demo));
         proc.StartInfo.RedirectStandardOutput = true;
         proc.ErrorDataReceived += (s, e) =>
         {
@@ -142,14 +131,13 @@ class Replay : IDisposable
                                     keys.Dequeue();
                             }
                         }
-                        int at = (int)(written % data.Length), part = Math.Min(188, data.Length - at);
-                        Buffer.BlockCopy(b, i, data, at, part);
-                        if (part < 188)
-                            Buffer.BlockCopy(b, i + part, data, 0, 188 - part);
                         written += 188;
-                        while (keys.Count > 0 && written - keys.Peek().Item1 > data.Length)
-                            keys.Dequeue();
                     }
+                    data.Append(b, i);
+                    while (keys.Count > 0 && keys.Peek().Item1 < data.First)
+                        keys.Dequeue();
+                    if (keys.Count > 0)
+                        data.Trim(keys.Peek().Item1);
                 }
                 have -= i;
                 if (have > 0)
@@ -162,7 +150,7 @@ class Replay : IDisposable
                 failure = e.Message;
         }
         if (!stopped && failure == null)
-            failure = "NVENC durdu. Ekranı ve sürücüyü kontrol et.";
+            failure = "Video kodlayıcısı durdu. Ekranı ve sürücüyü kontrol et.";
     }
     public void Save(Action<string, string> done, double cutoff = 0)
     {
@@ -179,7 +167,7 @@ class Replay : IDisposable
             {
                 if (Error != null)
                     throw new Exception(Error);
-                byte[] snapshot;
+                Action<Stream> snapshot;
                 double span, start;
                 lock (gate)
                 {
@@ -207,16 +195,15 @@ class Replay : IDisposable
                     start = end.Time - span;
                     if (span <= 0 || span > duration)
                         throw new Exception("Klip aralığı alınamadı.");
-                    int at = (int)(key.Item1 % data.Length);
-                    snapshot = new byte[(int)(end.End - key.Item1)];
-                    int part = Math.Min(snapshot.Length, data.Length - at);
-                    Buffer.BlockCopy(data, at, snapshot, 0, part);
-                    Buffer.BlockCopy(data, 0, snapshot, part, snapshot.Length - part);
+                    snapshot = data.Snapshot(key.Item1, end.End);
                 }
                 Directory.CreateDirectory(dir);
                 Directory.CreateDirectory(folder);
                 string src = Path.Combine(dir, "video.ts");
                 string args = "-y -i \"" + src + "\"";
+                // Give the last WASAPI packet time to arrive before freezing the audio window.
+                if (tracks.Count > 0)
+                    Thread.Sleep(45);
                 int index = 0;
                 foreach (var track in tracks)
                 {
@@ -224,7 +211,7 @@ class Replay : IDisposable
                         throw new Exception("Ses aygıtı hazır değil.");
                     args += track.Export(Path.Combine(dir, (++index) + ".pcm"), start, span);
                 }
-                File.WriteAllBytes(src, snapshot);
+                using (var file = File.Create(src)) snapshot(file);
                 args += " -map 0:v:0";
                 if (index == 2)
                     args +=
@@ -238,8 +225,7 @@ class Replay : IDisposable
                 for (int attempt = 0; attempt < 3; attempt++)
                 {
                     int kb = (int)(limit * (attempt == 1 ? 6600 : 5500) / span) - 140;
-                    string codec =
-                        attempt == 0 ? "copy" : "h264_nvenc -preset p3 -rc cbr -b:v " + kb + "k -bufsize " + kb + "k";
+                    string codec = attempt == 0 ? "copy" : VideoEncoder.Codec(encoder, kb, fps);
                     using (var p = Process.Start(
                                Info(args + " -c:v " + codec + " -movflags +faststart -f mp4 \"" + partial + "\"")))
                     {
@@ -274,6 +260,7 @@ class Replay : IDisposable
                 catch
                 {
                 }
+                lock (gate) data.Release();
                 Busy = false;
                 done(result, error);
             }
