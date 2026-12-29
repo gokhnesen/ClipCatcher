@@ -1,0 +1,21 @@
+# Local output and settings
+*.exe
+*.dll
+*.pdb
+*.xml
+*.user
+*.log
+.env*
+*.key
+*.pem
+*.pfx
+*.mp4
+*.wav
+*.ts
+*.pcm
+*.part
+.vs/
+bin/
+obj/
+Thumbs.db
+Desktop.ini
