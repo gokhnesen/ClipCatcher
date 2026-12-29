@@ -24,6 +24,16 @@ internal sealed class History
             return first;
         }
     }
+    public void Truncate(long end)
+    {
+        if (exporting || end < first || end > position) throw new InvalidOperationException("Invalid replay boundary.");
+        var keep = blocks.ToArray();
+        blocks.Clear();
+        int count = (int)((end - first + Size - 1) / Size);
+        for (int i = 0; i < count; i++) blocks.Enqueue(keep[i]);
+        tail = count == 0 ? null : keep[count - 1];
+        position = end;
+    }
     public void Append(byte[] input, int count)
     {
         int offset = 0;

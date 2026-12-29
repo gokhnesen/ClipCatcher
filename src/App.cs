@@ -507,8 +507,19 @@ partial class App : DarkForm
             if (engine.VideoFailed && candidate + 1 < choices.Length && engine.Seconds < 1)
             {
                 candidate++;
-                StopBuffer();
+                DisposeActiveReplay();
                 retryAt = SoundRing.Now;
+                return;
+            }
+            if (engine.VideoFailed && engine.Seconds >= 1)
+            {
+                status.Text = "●  Bağlanıyor · " + (int)engine.Seconds + " sn hazır";
+                if (SoundRing.Now >= retryAt)
+                {
+                    retryAt = SoundRing.Now + 1;
+                    try { engine.Reconnect(); }
+                    catch (Exception ex) { note.Text = ex.Message; }
+                }
                 return;
             }
             candidate = 0;

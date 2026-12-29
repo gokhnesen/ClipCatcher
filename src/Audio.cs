@@ -193,20 +193,21 @@ class SoundRing
             Free(ds);
         }
     }
-    public string Export(string file, double start, double length)
+    public string Export(string file, System.Collections.Generic.List<Tuple<double, double>> slices)
     {
-        int stride = channels * 2, offset = (int)((long)(start * rate) % (rate * seconds)) * stride;
-        int count = (int)(length * rate) * stride;
-        // Three seconds of wrap margin keep this window stable during export.
+        int stride = channels * 2;
         byte[] bytes = new byte[65536];
         using (var output = File.Create(file))
+        foreach (var slice in slices)
         {
+            double start = slice.Item1;
+            int offset = (int)((long)(start * rate) % (rate * seconds)) * stride;
+            int count = (int)(slice.Item2 * rate) * stride;
             while (count > 0)
             {
-                if (!Quit && Now - start >= seconds - 1)
-                    throw new IOException("Ses geçmişi yenilendi. Kaydı tekrar dene.");
                 int part = Math.Min(Math.Min(bytes.Length, count), ring.Length - offset);
-                lock (ring) Buffer.BlockCopy(ring, offset, bytes, 0, part);
+                if (!Quit && Now - start >= seconds - 1) Array.Clear(bytes, 0, part);
+                else lock (ring) Buffer.BlockCopy(ring, offset, bytes, 0, part);
                 output.Write(bytes, 0, part);
                 count -= part;
                 offset = (offset + part) % ring.Length;

@@ -18,7 +18,11 @@ class Replay : IDisposable
     public string Folder;
     readonly List<SoundRing> tracks = new List<SoundRing>();
     readonly History data;
-    readonly Process proc = new Process();
+    Process proc;
+    Thread reader;
+    readonly string capture;
+    readonly Queue<Tuple<long, double>> audioOrigins = new Queue<Tuple<long, double>>();
+    bool newSegment;
     readonly object gate = new object();
     readonly Queue<Tuple<long, long>> keys = new Queue<Tuple<long, long>>();
     struct Mark
@@ -27,7 +31,7 @@ class Replay : IDisposable
         public double Time;
     }
     readonly Queue<Mark> recent = new Queue<Mark>();
-    long written, frames, boundary;
+    long written, frames, boundary, boundaryCount;
     double last;
     volatile bool stopped, frozen;
     readonly bool systemAudio;
@@ -53,7 +57,7 @@ class Replay : IDisposable
     public double Seconds
     {
         get {
-            lock (gate) return Math.Min(duration, (double)Math.Max(0, frames - 1) / fps);
+            lock (gate) return Math.Min(duration, (double)boundaryCount / fps);
         }
     }
     public int MemoryMB
@@ -79,28 +83,38 @@ class Replay : IDisposable
         int kbps = limit == 0 ? 12000 : (int)(limit * 7200.0 / sec) - (system && mic ? 272 : system || mic ? 128 : 0);
         data = new History((long)(kbps * 125L * (sec + 4) * 1.24));
         encoder = mode;
-        proc.StartInfo = Info(VideoEncoder.Capture(mode, screen, hz, kbps, demo));
+        capture = VideoEncoder.Capture(mode, screen, hz, kbps, demo);
+        StartCapture();
+        if (system) tracks.Add(new SoundRing(false, sec));
+        if (mic) tracks.Add(new SoundRing(true, sec));
+    }
+
+    void StartCapture()
+    {
+        string offset = (frames / (double)fps).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+        proc = new Process();
+        var active = proc;
+        proc.StartInfo = Info(capture.Replace(" -f mpegts", " -output_ts_offset " + offset + " -mpegts_flags +initial_discontinuity -f mpegts"));
+        newSegment = true;
+        failure = null;
         proc.StartInfo.RedirectStandardOutput = true;
         proc.ErrorDataReceived += (s, e) =>
         {
-            if (!stopped && e.Data != null && failure == null)
+            if (proc == active && !stopped && e.Data != null && failure == null)
                 failure = e.Data;
         };
         proc.Start();
         proc.BeginErrorReadLine();
         last = SoundRing.Now;
-        if (system)
-            tracks.Add(new SoundRing(false, sec));
-        if (mic)
-            tracks.Add(new SoundRing(true, sec));
-        new Thread(Read) { IsBackground = true }.Start();
+        reader = new Thread(() => Read(active)) { IsBackground = true };
+        reader.Start();
     }
     // Each MPEG-TS PAT starts an independently decodable GOP. Exclude the frame still being written.
-    void Read()
+    void Read(Process active)
     {
         try
         {
-            Stream input = proc.StandardOutput.BaseStream;
+            Stream input = active.StandardOutput.BaseStream;
             byte[] b = new byte[188 * 256];
             int have = 0;
             while (!stopped)
@@ -125,7 +139,13 @@ class Replay : IDisposable
                             {
                                 boundary = written;
                                 frames++;
+                                boundaryCount = frames - 1;
                                 last = SoundRing.Now;
+                                if (newSegment)
+                                {
+                                    audioOrigins.Enqueue(Tuple.Create(frames - 1, last));
+                                    newSegment = false;
+                                }
                                 recent.Enqueue(new Mark { End = boundary, Count = frames - 1, Time = last });
                                 while (recent.Count > fps * 2)
                                     recent.Dequeue();
@@ -139,7 +159,16 @@ class Replay : IDisposable
                     while (keys.Count > 0 && keys.Peek().Item1 < data.First)
                         keys.Dequeue();
                     if (keys.Count > 0)
+                    {
+                        long firstFrame = keys.Peek().Item2;
                         data.Trim(keys.Peek().Item1);
+                        while (audioOrigins.Count > 1)
+                        {
+                            var origins = audioOrigins.ToArray();
+                            if (origins[1].Item1 > firstFrame) break;
+                            audioOrigins.Dequeue();
+                        }
+                    }
                 }
                 have -= i;
                 if (have > 0)
@@ -167,10 +196,11 @@ class Replay : IDisposable
             string result = null, error = null, partial = null;
             try
             {
-                if (!frozen && Error != null)
+                if (!frozen && Seconds < 1 && Error != null)
                     throw new Exception(Error);
                 Action<Stream> snapshot;
-                double span, start;
+                double span;
+                var slices = new List<Tuple<double, double>>();
                 lock (gate)
                 {
                     if (keys.Count == 0 || frames < fps + 1)
@@ -194,7 +224,15 @@ class Replay : IDisposable
                         }
                     }
                     span = (double)(end.Count - key.Item2) / fps;
-                    start = end.Time - span;
+                    var origins = audioOrigins.ToArray();
+                    for (int i = 0; i < origins.Length; i++)
+                    {
+                        long from = Math.Max(key.Item2, origins[i].Item1);
+                        long until = i + 1 < origins.Length ? Math.Min(end.Count, origins[i + 1].Item1) : end.Count;
+                        if (until > from)
+                            slices.Add(Tuple.Create(origins[i].Item2 + (from - origins[i].Item1) / (double)fps,
+                                                    (until - from) / (double)fps));
+                    }
                     if (span <= 0 || span > duration)
                         throw new Exception("Klip aralığı alınamadı.");
                     snapshot = data.Snapshot(key.Item1, end.End);
@@ -211,7 +249,7 @@ class Replay : IDisposable
                 {
                     if (!track.Ready)
                         throw new Exception("Ses aygıtı hazır değil.");
-                    args += track.Export(Path.Combine(dir, (++index) + ".pcm"), start, span);
+                    args += track.Export(Path.Combine(dir, (++index) + ".pcm"), slices);
                 }
                 using (var file = File.Create(src)) snapshot(file);
                 args += " -map 0:v:0";
@@ -268,6 +306,40 @@ class Replay : IDisposable
             }
         });
     }
+    public bool Reconnect()
+    {
+        if (Busy || stopped) return false;
+        StopCapture();
+        lock (gate)
+        {
+            data.Truncate(boundary);
+            written = boundary;
+            frames = boundaryCount;
+            var keep = keys.ToArray();
+            keys.Clear();
+            foreach (var key in keep)
+                if (key.Item1 < boundary) keys.Enqueue(key);
+        }
+        StartCapture();
+        return true;
+    }
+
+    void StopCapture()
+    {
+        if (proc == null) return;
+        var old = proc;
+        proc = null;
+        try
+        {
+            if (!old.HasExited) old.Kill();
+            old.WaitForExit();
+        }
+        catch (InvalidOperationException) { }
+        if (reader != null) reader.Join();
+        reader = null;
+        old.Dispose();
+    }
+
     public void Freeze()
     {
         if (stopped)
@@ -276,16 +348,7 @@ class Replay : IDisposable
         stopped = true;
         foreach (var a in tracks)
             a.Quit = true;
-        try
-        {
-            if (!proc.HasExited)
-                proc.Kill();
-            proc.WaitForExit(1000);
-        }
-        catch
-        {
-        }
-        proc.Dispose();
+        StopCapture();
     }
     public void Dispose()
     {
