@@ -42,19 +42,19 @@ partial class App
                        new DarkForm { Text = "Discord için klibi düzenle", BackColor = bg, ForeColor = Color.White,
                                       Font = Font, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
                                       MinimizeBox = false, StartPosition = FormStartPosition.CenterParent,
-                                      ClientSize = new Size(510, 328), ShowInTaskbar = false })
+                                      ClientSize = new Size(860, 658), ShowInTaskbar = false })
             {
                 decimal max = Math.Ceiling((decimal)duration.TotalSeconds * 100) / 100;
                 var start = new NumericUpDown { Maximum = max,           DecimalPlaces = 2,
                                                 Increment = .1m,         BackColor = field,
-                                                ForeColor = Color.White, Bounds = new Rectangle(26, 56, 210, 28) };
+                                                ForeColor = Color.White, Bounds = new Rectangle(24, 485, 150, 28) };
                 var end = new NumericUpDown { Maximum = max,
                                               Value = max,
                                               DecimalPlaces = 2,
                                               Increment = .1m,
                                               BackColor = field,
                                               ForeColor = Color.White,
-                                              Bounds = new Rectangle(266, 56, 210, 28) };
+                                              Bounds = new Rectangle(194, 485, 150, 28) };
                 var streams = Regex.Matches(
                     probe,
                     @"(?m)^\s*Stream #0:(\d+)[^\r\n]*Audio:[^\r\n]*(?:(?!\r?\n[ \t]*Stream #)[\s\S])*?(?=\r?\n[ \t]*Stream #|\z)");
@@ -73,21 +73,66 @@ partial class App
                     if (tracks.Count == 4)
                         break;
                     var toggle = new CheckBox { Text = name, Checked = true,
-                                                Bounds = new Rectangle(26 + tracks.Count % 2 * 240,
-                                                                       116 + tracks.Count / 2 * 30, 230, 26) };
+                                                Bounds = new Rectangle(435 + tracks.Count % 2 * 191,
+                                                                       483 + tracks.Count / 2 * 30, 182, 26) };
                     tracks.Add(Tuple.Create(int.Parse(audio.Groups[1].Value), toggle));
                     dialog.Controls.Add(toggle);
                 }
                 var statusLabel =
-                    new Label { ForeColor = sub, AutoEllipsis = true, Bounds = new Rectangle(25, 205, 460, 58) };
+                    new Label { ForeColor = sub, AutoEllipsis = true, Bounds = new Rectangle(24, 603, 475, 42) };
                 var cancel = new Tile { Text = "Vazgeç", Fill = field, Ink = Color.White,
-                                        Bounds = new Rectangle(208, 267, 110, 40), DialogResult = DialogResult.Cancel };
+                                        Bounds = new Rectangle(533, 598, 115, 40), DialogResult = DialogResult.Cancel };
                 var export = new Tile { Text = "Hazırla ve kopyala", Fill = lilac, Ink = bg,
-                                        Bounds = new Rectangle(329, 267, 157, 40) };
+                                        Bounds = new Rectangle(659, 598, 177, 40) };
                 dialog.Controls.AddRange(
-                    new Control[] { new Label { Text = "Başlangıç (sn)", Bounds = new Rectangle(26, 26, 205, 25) },
-                                    new Label { Text = "Bitiş (sn)", Bounds = new Rectangle(266, 26, 205, 25) }, start,
+                    new Control[] { new Label { Text = "Başlangıç (sn)", Bounds = new Rectangle(24, 457, 150, 25) },
+                                    new Label { Text = "Bitiş (sn)", Bounds = new Rectangle(194, 457, 150, 25) }, start,
                                     end, statusLabel, cancel, export });
+                var preview =
+                    new PictureBox { BackColor = Color.Black, SizeMode = PictureBoxSizeMode.Zoom,
+                                     Bounds = new Rectangle(24, 17, 812, 288), AccessibleName = "Video önizlemesi" };
+                var time = new Label { ForeColor = lilac, Bounds = new Rectangle(24, 314, 270, 26) };
+                var hint =
+                    new Label { Text = "Kareyi görmek için tıkla, kırpmak için uçları sürükle.", ForeColor = sub,
+                                TextAlign = ContentAlignment.TopRight, Bounds = new Rectangle(313, 314, 523, 26) };
+                var selected = new Label { ForeColor = lilac, Bounds = new Rectangle(24, 529, 382, 26) };
+                var timeline = new TrimTimeline(input, duration.TotalSeconds, preview,
+                                                time) { Bounds = new Rectangle(24, 347, 812, 100) };
+                dialog.Controls.AddRange(new Control[] { preview, time, hint, timeline, selected,
+                                                         new Label { Text = "Ses kanalları", ForeColor = sub,
+                                                                     Bounds = new Rectangle(435, 457, 220, 25) } });
+                if (tracks.Count == 0)
+                    dialog.Controls.Add(new Label { Text = "Ses kanalı yok", ForeColor = sub,
+                                                    Bounds = new Rectangle(435, 483, 220, 25) });
+                bool updatingRange = false;
+                Action updateLength = () => selected.Text =
+                    "Seçili süre  •  " +
+                    Math.Max(0, Math.Min((double)end.Value, duration.TotalSeconds) - (double)start.Value)
+                        .ToString("0.00") +
+                    " sn";
+                timeline.RangeChanged += (from, to) =>
+                {
+                    updatingRange = true;
+                    start.Value = Math.Min(max, Math.Round((decimal)from, 2));
+                    end.Value = Math.Min(max, Math.Round((decimal)to, 2));
+                    updatingRange = false;
+                    updateLength();
+                };
+                start.ValueChanged += (sender, args) =>
+                {
+                    if (updatingRange)
+                        return;
+                    timeline.SetRange((double)start.Value, (double)end.Value, false);
+                    updateLength();
+                };
+                end.ValueChanged += (sender, args) =>
+                {
+                    if (updatingRange)
+                        return;
+                    timeline.SetRange((double)start.Value, (double)end.Value, true);
+                    updateLength();
+                };
+                updateLength();
                 dialog.CancelButton = cancel;
                 bool busy = false;
                 string output = null;

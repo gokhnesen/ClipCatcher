@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("ClipCatcher")]
 [assembly:System.Reflection.AssemblyProduct("ClipCatcher")]
-[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.4.1.0")]
 
 internal static class EncoderSetup
 {
@@ -83,7 +83,7 @@ internal static class EncoderSetup
             string zip = Path.Combine(temp, "download.zip"), exe = Path.Combine(temp, "ffmpeg.exe");
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(Url);
-            req.UserAgent = "ClipCatcher/1.4";
+            req.UserAgent = "ClipCatcher/1.4.1";
             req.Timeout = 30000;
             req.ReadWriteTimeout = 30000;
             using (stop.Register(req.Abort)) using (var resp = req.GetResponse()) using (

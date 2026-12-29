@@ -75,7 +75,7 @@ Changing duration, frame rate, quality, screen or audio sources resets the histo
 
 ## Gallery and sharing
 
-**Discord’a aktar** opens the clip editor. Set the start and end in seconds and choose the audio sources. The app exports a separate MP4 and copies it to the clipboard. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
+**Discord’a aktar** opens the clip editor. Drag either trim handle to set the start or end. Click the thumbnail timeline to inspect a frame, or enter exact times in the seconds fields. Choose the audio sources before exporting. The app exports a separate MP4 and copies it to the clipboard. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
 
 During a temporary display interruption, ClipCatcher keeps the previous available clip until the new capture has rebuilt an equally long history. Frames missed during the interruption cannot be recovered.
 
