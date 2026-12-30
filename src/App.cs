@@ -44,6 +44,8 @@ partial class App : DarkForm
     bool exiting, pending, bound;
     double retryAt;
     string lastError;
+    bool resumeCapture;
+    double wakeReady;
     System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     T Add<T>(T c, string title, int x, int y, int w, int h)
         where T : Control
@@ -281,6 +283,7 @@ partial class App : DarkForm
             pathBox.Select(0, 0);
             Persist();
             BindShortcut();
+            BindScreenshot();
             StartBuffer();
             if (startHidden)
                 Hide();
@@ -296,6 +299,7 @@ partial class App : DarkForm
                        });
         traySave = (ToolStripMenuItem)menu.Items.Add("Klip kaydet", null, (s, e) => Save());
         traySave.Enabled = false;
+        screenshotMenu = (ToolStripMenuItem)menu.Items.Add("Ekran görüntüsü al", null, (s, e) => TakeScreenshot());
         key.LostFocus += (s, e) => CancelListening();
         menu.Items.Add("ClipCatcher’ı kaldır…", null, (s, e) => Uninstall());
         menu.Items.Add("Çıkış", null,
@@ -479,14 +483,12 @@ partial class App : DarkForm
         encoder.Text = VideoEncoder.Labels[cfg.Encoder];
         status.Text = previousReplay == null ? "●  Yeniden deneniyor" : "●  Bağlanıyor · Önceki klip hazır";
         tray.Text = "ClipCatcher • Yeniden deneniyor";
-        if (lastError != error)
-            Tell(error);
-        else
-            note.Text = error;
+        note.Text = Replay.DisplayInterrupted(error) ? "Ekran bağlantısı yeniden kuruluyor…" : error;
         lastError = error;
     }
     void UpdateState()
     {
+        if (SoundRing.Now < wakeReady) return;
         if (engine == null)
         {
             if (pending && (previousReplay == null || !previousReplay.Busy))
@@ -501,24 +503,34 @@ partial class App : DarkForm
             StartBuffer();
             return;
         }
+        if (resumeCapture && !engine.Busy)
+        {
+            if (SoundRing.Now < retryAt) return;
+            retryAt = SoundRing.Now + 2;
+            try { if (engine.Reconnect()) resumeCapture = false; }
+            catch (Exception) { note.Text = "Uyku sonrası ekran bağlantısı yeniden kuruluyor…"; }
+            return;
+        }
         string error = engine.Error;
         if (error != null && !engine.Busy)
         {
-            if (engine.VideoFailed && candidate + 1 < choices.Length && engine.Seconds < 1)
+            if (engine.VideoFailed && candidate + 1 < choices.Length && engine.Seconds < 1 && !Replay.DisplayInterrupted(error))
             {
                 candidate++;
                 DisposeActiveReplay();
                 retryAt = SoundRing.Now;
                 return;
             }
-            if (engine.VideoFailed && engine.Seconds >= 1)
+            if (Replay.DisplayInterrupted(error) || engine.Seconds >= 1)
             {
-                status.Text = "●  Bağlanıyor · " + (int)engine.Seconds + " sn hazır";
+                status.Text = "●  Ekrana yeniden bağlanıyor · " + (int)engine.Seconds + " sn";
+                note.Text = "Ekran bağlantısı yeniden kuruluyor…";
+                lastError = error;
                 if (SoundRing.Now >= retryAt)
                 {
-                    retryAt = SoundRing.Now + 1;
+                    retryAt = SoundRing.Now + 2;
                     try { engine.Reconnect(); }
-                    catch (Exception ex) { note.Text = ex.Message; }
+                    catch (Exception) { note.Text = "Ekran bağlantısı yeniden kuruluyor…"; }
                 }
                 return;
             }
@@ -536,6 +548,7 @@ partial class App : DarkForm
         if (engine.Seconds >= 1 && lastError != null)
         {
             lastError = null;
+            note.Text = KeyName() + " ile klip kaydedebilirsin. " + screenshotMenu.Text + ".";
             tray.Text = "ClipCatcher • " + KeyName() + " • Arka planda";
         }
         double sec = engine.Seconds;
@@ -584,10 +597,19 @@ partial class App : DarkForm
     {
         if (restore != 0 && m.Msg == restore)
             Reveal();
+        if (m.Msg == 0x0218 && (m.WParam.ToInt32() == 18 || m.WParam.ToInt32() == 7))
+        {
+            resumeCapture = engine != null;
+            lastError = "Uyku sonrası ekran bağlantısı";
+            wakeReady = SoundRing.Now + 1.5;
+            retryAt = wakeReady;
+        }
         if (m.Msg == 0x00ff)
             CheckF12(m.LParam);
         else if (m.Msg == 0x312 && m.WParam.ToInt32() == 1)
             Save();
+        else if (m.Msg == 0x312 && m.WParam.ToInt32() == ScreenshotHotkey)
+            TakeScreenshot();
         base.WndProc(ref m);
     }
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -617,6 +639,7 @@ partial class App : DarkForm
             Persist();
         if (bound)
             Unbind();
+        UnregisterHotKey(Handle, ScreenshotHotkey);
         StopBuffer();
         tray.Visible = false;
         tray.Dispose();

@@ -37,6 +37,16 @@ class Replay : IDisposable
     readonly bool systemAudio;
     public volatile bool Busy;
     volatile string failure;
+    internal static bool DisplayInterrupted(string message)
+    {
+        if (string.IsNullOrEmpty(message)) return false;
+        return message.IndexOf("AcquireNextFrame failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               message.IndexOf("887a0026", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               message.IndexOf("DXGI_ERROR_ACCESS_LOST", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               message.IndexOf("DuplicateOutput", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               message.IndexOf("ddagrab", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
     public bool VideoFailed
     {
         get {
@@ -319,6 +329,12 @@ class Replay : IDisposable
             keys.Clear();
             foreach (var key in keep)
                 if (key.Item1 < boundary) keys.Enqueue(key);
+        }
+        for (int i = 0; i < tracks.Count; i++)
+        {
+            if (tracks[i].Error == null) continue;
+            tracks[i].Quit = true;
+            tracks[i] = new SoundRing(!systemAudio || i > 0, duration);
         }
         StartCapture();
         return true;
