@@ -7,7 +7,6 @@ using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 using System.Runtime.InteropServices;
-using System.Collections.Specialized;
 using Microsoft.VisualBasic.FileIO;
 
 class Tile : Button
@@ -268,9 +267,6 @@ partial class App
             return list.SelectedItem as FileInfo;
         }
     }
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")]
-    static extern bool ShowWindowAsync(IntPtr h, int cmd);
     bool importing;
     async void Import()
     {
@@ -341,41 +337,6 @@ partial class App
     void Share()
     {
         SendClip(Current);
-    }
-    void CopyClipToDiscord(FileInfo f)
-    {
-        if (f == null)
-            return;
-        try
-        {
-            if (!File.Exists(f.FullName))
-            {
-                RefreshClips();
-                return;
-            }
-            if (f.Length >= 20000000 &&
-                !DarkForm.Prompt(DialogParent, "Discord",
-                                 "Bu klip 20 MB veya daha büyük. Yine de panoya kopyalansın mı?", "Kopyala"))
-                return;
-            Clipboard.SetFileDropList(new StringCollection { f.FullName });
-            Tell("Dosya kopyalandı. Discord’da sohbeti seçip Ctrl+V ile ekle.");
-            foreach (var p in Process.GetProcessesByName("Discord"))
-                using (p)
-                {
-                    var h = p.MainWindowHandle;
-                    if (h == IntPtr.Zero)
-                        continue;
-                    ShowWindowAsync(h, 9);
-                    if (SetForegroundWindow(h))
-                        return;
-                }
-            if (Microsoft.Win32.Registry.ClassesRoot.OpenSubKey("discord") != null)
-                Process.Start("discord://-/channels/@me");
-        }
-        catch (Exception e)
-        {
-            Tell(e.Message);
-        }
     }
     void Open(string path, bool select)
     {

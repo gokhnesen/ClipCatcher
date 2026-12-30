@@ -75,11 +75,11 @@ Changing duration, frame rate, quality, screen or audio sources resets the histo
 
 ## Screenshots
 
-Press **F9** or select **Ekran görüntüsü al** from the tray menu to save a PNG in the **Ekran görüntüleri** subfolder of your clips folder without opening Snipping Tool. The tray menu shows the active shortcut. If F9 is already taken, ClipCatcher tries Ctrl+Shift+F9.
+Press **F9** or select **Ekran görüntüsü al** from the tray menu to save a PNG in the **Ekran görüntüleri** subfolder of your clips folder without opening Snipping Tool. Change the screenshot shortcut next to the instant replay settings. The tray menu shows the active shortcut. If F9 is already taken, ClipCatcher tries Ctrl+Shift+F9.
 
 ## Gallery and sharing
 
-**Discord’a aktar** opens the clip editor. Drag either trim handle to set the start or end. Click the thumbnail timeline to inspect a frame, or enter exact times in the seconds fields. Choose the audio sources before exporting. Play or pause the selected interval in the editor with those audio sources. The app exports a separate MP4 and copies it to the clipboard. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
+**Discord’a aktar** opens the clip editor. Drag either trim handle to set the start or end. Click the thumbnail timeline to inspect a frame, or enter exact times in the seconds fields. Choose the audio sources before exporting. Play or pause the selected interval in the editor with those audio sources. The app opens a preview window for the exported MP4. Drag its file card into Discord or paste the copied file with Ctrl+V. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
 
 During a temporary display interruption, ClipCatcher keeps the previous available clip until the new capture has rebuilt an equally long history. Frames missed during the interruption cannot be recovered.
 

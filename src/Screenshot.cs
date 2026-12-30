@@ -8,16 +8,80 @@ partial class App
 {
     const int ScreenshotHotkey = 2;
     ToolStripMenuItem screenshotMenu;
-    bool takingScreenshot;
+    Tile screenshotKey;
+    Keys screenshotShortcut, boundScreenshot;
+    bool takingScreenshot, editingScreenshot;
+
+    static uint ScreenshotModifiers(Keys keys)
+    {
+        return 0x4000u | ((keys & Keys.Control) != 0 ? 2u : 0u) |
+               ((keys & Keys.Shift) != 0 ? 4u : 0u) | ((keys & Keys.Alt) != 0 ? 1u : 0u);
+    }
+
+    bool TryBindScreenshot(Keys keys)
+    {
+        if (keys == Keys.None || keys == shortcut ||
+            !RegisterHotKey(Handle, ScreenshotHotkey, ScreenshotModifiers(keys), (uint)(keys & Keys.KeyCode)))
+            return false;
+        boundScreenshot = keys;
+        return true;
+    }
 
     void BindScreenshot()
     {
-        if (RegisterHotKey(Handle, ScreenshotHotkey, 0x4000, (uint)Keys.F9))
-            screenshotMenu.Text = "Ekran görüntüsü al (F9)";
-        else if (RegisterHotKey(Handle, ScreenshotHotkey, 0x4006, (uint)Keys.F9))
-            screenshotMenu.Text = "Ekran görüntüsü al (Ctrl+Shift+F9)";
-        else
-            screenshotMenu.Text = "Ekran görüntüsü al";
+        boundScreenshot = Keys.None;
+        if (!TryBindScreenshot(screenshotShortcut) && screenshotShortcut == Keys.F9)
+            TryBindScreenshot(Keys.Control | Keys.Shift | Keys.F9);
+        EndScreenshotEdit();
+    }
+
+    void EndScreenshotEdit()
+    {
+        editingScreenshot = false;
+        if (screenshotKey == null) return;
+        string label = boundScreenshot == Keys.None ? "Tuş seç" : new KeysConverter().ConvertToString(boundScreenshot);
+        screenshotKey.Text = label;
+        if (screenshotMenu != null)
+            screenshotMenu.Text = boundScreenshot == Keys.None ? "Ekran görüntüsü al" : "Ekran görüntüsü al (" + label + ")";
+    }
+
+    void EditScreenshotShortcut()
+    {
+        CancelListening();
+        editingScreenshot = true;
+        screenshotKey.Focus();
+        screenshotKey.Text = "Tuşa bas…";
+    }
+
+    bool HandleScreenshotKey(Keys keys)
+    {
+        Keys code = keys & Keys.KeyCode;
+        if (code == Keys.Escape) { EndScreenshotEdit(); return true; }
+        if (code == Keys.ControlKey || code == Keys.ShiftKey || code == Keys.Menu) return true;
+        if (code == Keys.F12 ||
+            ((keys & Keys.Modifiers) == 0 && code != Keys.PrintScreen && (code < Keys.F1 || code > Keys.F24)))
+        {
+            Tell("Bir işlev tuşu, Print Screen veya Ctrl, Alt ya da Shift ile bir kısayol seç. F12 ayrılmıştır.");
+            return true;
+        }
+
+        Keys previous = boundScreenshot;
+        if (keys != previous)
+        {
+            UnregisterHotKey(Handle, ScreenshotHotkey);
+            boundScreenshot = Keys.None;
+            if (!TryBindScreenshot(keys))
+            {
+                TryBindScreenshot(previous);
+                Tell("Bu tuş kullanılamıyor. Başka bir kısayol seç.");
+                EndScreenshotEdit();
+                return true;
+            }
+        }
+        screenshotShortcut = keys;
+        Persist();
+        EndScreenshotEdit();
+        return true;
     }
 
     internal static void CapturePng(int screen, string path)

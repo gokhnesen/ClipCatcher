@@ -83,7 +83,7 @@ partial class App
                     new Label { ForeColor = sub, AutoEllipsis = true, Bounds = new Rectangle(24, 603, 475, 42) };
                 var cancel = new Tile { Text = "Vazgeç", Fill = field, Ink = Color.White,
                                         Bounds = new Rectangle(533, 598, 115, 40), DialogResult = DialogResult.Cancel };
-                var export = new Tile { Text = "Hazırla ve kopyala", Fill = lilac, Ink = bg,
+                var export = new Tile { Text = "Discord’a hazırla", Fill = lilac, Ink = bg,
                                         Bounds = new Rectangle(659, 598, 177, 40) };
                 dialog.Controls.AddRange(
                     new Control[] { new Label { Text = "Başlangıç (sn)", Bounds = new Rectangle(24, 457, 150, 25) },
@@ -207,7 +207,7 @@ partial class App
                         dialog.DialogResult = DialogResult.OK;
                 };
                 if (dialog.ShowDialog(DialogParent) == DialogResult.OK && output != null)
-                    CopyClipToDiscord(new FileInfo(output));
+                    ShowDiscordExport(new FileInfo(output));
             }
         }
         catch (Exception error)

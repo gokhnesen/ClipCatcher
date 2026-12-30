@@ -13,6 +13,7 @@ public class Options
     public bool SystemAudio = true, Mic = true;
     public int Encoder;
     public Keys Hotkey = Keys.F12;
+    public Keys ScreenshotShortcut = Keys.F9;
     public string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ClipCatcher");
 }
 partial class App : DarkForm
@@ -187,6 +188,7 @@ partial class App : DarkForm
         {
         }
         shortcut = cfg.Hotkey;
+        screenshotShortcut = cfg.ScreenshotShortcut;
         DoubleBuffered = true;
         Text = "ClipCatcher";
         BackColor = bg;
@@ -243,7 +245,9 @@ partial class App : DarkForm
         line.BackColor = field;
         bar = new Panel() { BackColor = mint, Dock = DockStyle.Left, Width = 0 };
         line.Controls.Add(bar);
-        Txt("Kısayolunla son anları kaydet.", 45, 488, 340, 14, sub);
+        Txt("Ekran görüntüsü", 46, 481, 156, 14, sub);
+        screenshotKey = Btn("F9", 209, 475, 175, 32, EditScreenshotShortcut);
+        screenshotKey.LostFocus += (sender, args) => EndScreenshotEdit();
         Txt("Pencereyi kapatsan da kayıt devam eder.", 45, 510, 340, 14, sub);
         save = Btn("Klip kaydet", 46, 539, 338, 42, Save);
         save.Fill = lilac;
@@ -345,6 +349,7 @@ partial class App : DarkForm
         cfg.Quality = quality.SelectedIndex;
         cfg.Encoder = encoder.SelectedIndex;
         cfg.Hotkey = shortcut;
+        cfg.ScreenshotShortcut = screenshotShortcut;
         cfg.SystemAudio = sys.Chosen;
         cfg.Mic = mic.Chosen;
         try
@@ -359,6 +364,7 @@ partial class App : DarkForm
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys k)
     {
+        if (editingScreenshot && HandleScreenshotKey(k)) return true;
         if (!listening)
             return base.ProcessCmdKey(ref msg, k);
         Keys code = k & Keys.KeyCode;
@@ -618,6 +624,7 @@ partial class App : DarkForm
         {
             e.Cancel = true;
             CancelListening();
+            EndScreenshotEdit();
             if (library != null)
                 library.Close();
             generation++;
