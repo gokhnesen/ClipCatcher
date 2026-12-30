@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
+using System.Collections.Specialized;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -103,6 +105,22 @@ partial class App
         }
     }
 
+    internal static void CopyScreenshot(string path)
+    {
+        // Image editors use image data, while Explorer and some chat clients prefer a file.
+        using (var png = new MemoryStream(File.ReadAllBytes(path), false))
+        using (var image = Image.FromStream(png))
+        using (var bitmap = new Bitmap(image))
+        {
+            var data = new DataObject();
+            data.SetImage(bitmap);
+            png.Position = 0;
+            data.SetData("PNG", false, png);
+            data.SetFileDropList(new StringCollection { path });
+            Clipboard.SetDataObject(data, true, 5, 40);
+        }
+    }
+
     async void TakeScreenshot()
     {
         if (takingScreenshot) return;
@@ -127,7 +145,16 @@ partial class App
                     if (File.Exists(partial)) File.Delete(partial);
                 }
             });
-            if (!IsDisposed) note.Text = "Ekran görüntüsü kaydedildi · " + Path.GetFileName(output);
+            if (IsDisposed) return;
+            bool copied = true;
+            try { CopyScreenshot(output); }
+            catch (Exception) { copied = false; }
+
+            string message = copied ? "Kaydedildi ve panoya kopyalandı. Ctrl+V ile yapıştırabilirsin."
+                                    : "Dosya kaydedildi. Görüntü panoya kopyalanamadı.";
+            note.Text = message + " · " + Path.GetFileName(output);
+            if (tray.Visible)
+                tray.ShowBalloonTip(2200, "Ekran görüntüsü alındı", message, ToolTipIcon.Info);
         }
         catch (Exception error)
         {
