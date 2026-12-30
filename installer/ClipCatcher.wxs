@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="{A2B26AAA-110A-4782-A25F-079C475EC01B}" Name="ClipCatcher" Language="1033" Version="1.4.10"
+  <Product Id="{77CAA583-78C4-4262-A09A-247A9351DD35}" Name="ClipCatcher" Language="1033" Version="1.4.11"
            Manufacturer="ClipCatcher" UpgradeCode="{CB234125-049A-4B31-9030-6ED975B1EA4E}">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of ClipCatcher is already installed." />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <UIRef Id="ClipCatcherSetup" />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="ClipCatcher.ico" SourceFile="src\ClipCatcher.ico" />
     <Property Id="ARPPRODUCTICON" Value="ClipCatcher.ico" />
@@ -14,10 +17,15 @@
           <Directory Id="INSTALLDIR" Name="ClipCatcherApp">
             <Component Id="ClipCatcherApp" Guid="{3DC30B83-1101-43C1-8C0A-A684D136AA81}" Win64="yes">
               <File Id="ClipExe" Source="ClipCatcher.exe" />
+              <RegistryValue Root="HKCU" Key="Software\ClipCatcher\Installer" Name="ProductCode" Type="string" Value="[ProductCode]" />
               <RegistryValue Root="HKCU" Key="Software\ClipCatcher\Installer" Name="Executable" Type="string" Value="[#ClipExe]" KeyPath="yes" />
               <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="ClipCatcher" Type="string" Value="&quot;[#ClipExe]&quot; --startup" />
               <Shortcut Id="StartClipCatcher" Directory="ProgramMenuFolder" Name="ClipCatcher" Target="[#ClipExe]" WorkingDirectory="INSTALLDIR" Icon="ClipCatcher.ico" />
               <RemoveFolder Id="RemoveAppFolder" Directory="INSTALLDIR" On="uninstall" />
+            </Component>
+            <Component Id="Uninstaller" Guid="{D6747CEB-1B14-4A14-A90C-B16806C03978}" Win64="yes">
+              <File Id="RemovalExe" Source="ClipCatcher-Uninstall.exe" />
+              <RegistryValue Root="HKCU" Key="Software\ClipCatcher\Installer" Name="Uninstaller" Type="string" Value="[#RemovalExe]" KeyPath="yes" />
             </Component>
           </Directory>
         <Directory Id="AppData" Name="ClipCatcher">
@@ -39,6 +47,7 @@
     <Feature Id="Default" Title="ClipCatcher" Level="1">
       <ComponentRef Id="ClipCatcherApp" />
       <ComponentRef Id="ClipCache" />
+      <ComponentRef Id="Uninstaller" />
     </Feature>
   </Product>
 </Wix>

@@ -6,7 +6,6 @@ using Microsoft.Win32;
 
 partial class App
 {
-    const string ProductCode = "{A2B26AAA-110A-4782-A25F-079C475EC01B}";
     static bool Installed()
     {
         using (var k = Registry.CurrentUser.OpenSubKey(@"Software\ClipCatcher\Installer")) return k != null &&
@@ -22,12 +21,12 @@ partial class App
         }
         bool msi = Installed();
         string question =
-            msi ? "Windows kaldırma sihirbazı açılsın mı?"
+            msi ? "Kurulum klasörü açılsın mı? ClipCatcher kapanacak. Açılan klasörde seçili ClipCatcher-Uninstall.exe dosyasına çift tıkla ve Windows kaldırma adımlarını izle."
                 : "Taşınabilir sürümün ayarları, favori listesi ve indirdiği FFmpeg kopyası temizlensin mi?\n\nUygulama kapanacak. Son adımda Dosya Gezgini’nde seçili EXE dosyasını kendin sil.";
         if (!DarkForm.Prompt(DialogParent, "ClipCatcher’ı kaldır",
                              question + "\n\nKayıtlı kliplerin korunur. Kaydedilmemiş geçmiş silinir." +
                                  (msi ? "" : " Aynı kullanıcıdaki diğer sürümler de bu ayarları kullanır."),
-                             "Devam et"))
+                             msi ? "Klasörü aç" : "Devam et"))
             return;
         if (importing || (engine != null && engine.Busy))
         {
@@ -38,7 +37,13 @@ partial class App
         {
             if (msi)
             {
-                Process.Start(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), "/x " + ProductCode);
+                string remover = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ClipCatcher-Uninstall.exe");
+                if (!File.Exists(remover))
+                {
+                    DarkForm.Prompt(this, "ClipCatcher’ı kaldır", "Kaldırıcı dosyası bulunamadı. Ayarlar → Uygulamalar → Yüklü uygulamalar → ClipCatcher → Kaldır yolunu kullan.");
+                    return;
+                }
+                Open(remover, true);
             }
             else
             {

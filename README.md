@@ -12,7 +12,7 @@ Press **F12** to save the last **30 or 60 seconds** of your desktop as an MP4. C
 
 ## Quick start
 
-1. Exit any running copy using **Çıkış** in the tray. Choose the MSI for a per-user installation with a Start menu shortcut, or download the portable EXE. You only need one.
+1. Exit any running copy using **Çıkış** in the tray. Choose the MSI for a per-user installation with a Start menu shortcut. Click **Change…** on the destination folder page to choose where the app is installed. The portable EXE runs directly from the folder you put it in.
 2. Open **ClipCatcher.exe**. If FFmpeg is missing, select **Download and open** (**İndir ve aç**) to fetch it once. The main interface is in Turkish. As soon as FFmpeg is available, capture starts automatically, including **system audio and the microphone by default**. Toggle **Sistem sesi** or **Mikrofon** to turn either off.
 3. When **Hazır** appears, press **F12** to save the preceding window of video. You can also press it early, after the first second, to save the available history.
 4. Find the result in **Kliplerim** or open **Klasörü aç**. New installations use the **ClipCatcher** folder under Windows Videos.
@@ -32,8 +32,8 @@ The MSI registers ClipCatcher to open in the system tray when you sign in. Switc
 
 ## Uninstall
 
-- **MSI** — Select **Uygulamayı kaldır…** or open Windows Settings → Apps → Installed apps → ClipCatcher → Uninstall. The installer removes the program, Start menu shortcut and cached FFmpeg copy. Settings and favorites remain for future installations.
-- **Portable** — Select **Uygulamayı kaldır…**. After confirmation the app clears its settings, favorite list and verified FFmpeg download, then shows the executable in Explorer. Delete the selected EXE after the app exits. All copies under the same account share settings.
+- **MSI** — Open Windows Settings → Apps → Installed apps → ClipCatcher → Uninstall. You can also use **Uygulamayı kaldır…** in ClipCatcher to exit the app and select **ClipCatcher-Uninstall.exe** in File Explorer. Double-click the selected file to start Windows Installer removal. The installer removes the program, Start menu shortcut and cached FFmpeg copy. Settings and favorites remain for future installations.
+- **Portable** — The standalone EXE has no Installed apps entry. Select **Uygulamayı kaldır…**. After confirmation the app clears its settings, favorite list and verified FFmpeg download, then shows the executable in Explorer. Delete the selected EXE after the app exits. All copies under the same account share settings.
 
 Both options preserve saved MP4 clips. Exit other copies before removing the shared cache.
 

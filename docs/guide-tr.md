@@ -8,6 +8,8 @@
 
 ## Kurulum ve kaldırma
 
+MSI kurulumunda **Change…** düğmesinden uygulamanın kurulacağı klasörü seçebilirsin. MSI ile kurunca ClipCatcher, **Ayarlar → Uygulamalar → Yüklü uygulamalar** listesine eklenir. Uygulamanın içindeki **Uygulamayı kaldır…** seçeneği ClipCatcher’ı kapatır ve Dosya Gezgini’nde **ClipCatcher-Uninstall.exe** dosyasını seçer. Seçili dosyayı açıp kaldırmayı onayla. Klip ve ekran görüntüleri korunur. Taşınabilir EXE için Windows’ta kurulum kaydı oluşmaz.
+
 [Windows için MSI](https://github.com/gokhnesen/ClipCatcher/releases/latest/download/ClipCatcher.msi) Başlat menüsüne kısayol ekler. Bu sürümü **Uygulamayı kaldır…** düğmesinden veya Windows Ayarlar → Uygulamalar → Yüklü uygulamalar bölümünden kaldırabilirsin. Ayarlar ve favoriler korunur.
 
 Taşınabilir EXE sürümünde **Uygulamayı kaldır…** onayından sonra ortak ayarlar, favoriler ve uygulamanın indirdiği FFmpeg temizlenir. Dosya Gezgini’nde seçili EXE’yi uygulama kapandıktan sonra sil. İki sürüm de MP4 klipleri korur.
