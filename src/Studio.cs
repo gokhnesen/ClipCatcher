@@ -290,7 +290,7 @@ partial class App
     static Color card = Theme.Surface, field = Theme.Control;
     Film list;
     readonly Tile[] remove = new Tile[4];
-    Tile play, share, locate, prev, next;
+    Tile play, locate, prev, next;
     Label count, pageText;
     Welcome empty;
     TextBox pathBox;
@@ -370,10 +370,6 @@ partial class App
             }
         }
     }
-    void Share()
-    {
-        SendClip(Current);
-    }
     void Open(string path, bool select)
     {
         try
@@ -447,6 +443,8 @@ partial class App
         try
         {
             RecycleClip(target, directory);
+            if (cfg.SavedTrims.RemoveAll(trim => TrimPathMatches(trim, target.FullName)) > 0)
+                Persist();
             if (favorites.Remove(target.FullName))
                 StoreStars();
             LoadClips(keep);
@@ -514,7 +512,7 @@ partial class App
         list.Visible = files.Length > 0;
         empty.Visible = files.Length == 0;
         rename.Enabled = files.Length > 0;
-        play.Enabled = share.Enabled = locate.Enabled = !empty.Visible && files.Length > 0;
+        play.Enabled = locate.Enabled = !empty.Visible && files.Length > 0;
         if (!Visible || files.Length == 0)
             return;
         ThreadPool.QueueUserWorkItem(delegate {
@@ -596,7 +594,7 @@ partial class App
             if (e.KeyData == Keys.Enter && Current != null)
             {
                 e.SuppressKeyPress = true;
-                Open(Current.FullName, false);
+                SendClip(Current);
             }
             if (e.KeyData == Keys.F2)
             {
@@ -614,7 +612,7 @@ partial class App
         list.DoubleClick += (s, e) =>
         {
             if (Current != null && list.IndexFromPoint(list.PointToClient(Cursor.Position)) >= 0)
-                Open(Current.FullName, false);
+                SendClip(Current);
         };
         Point anchor = Point.Empty;
         list.MouseDown += (s, e) => anchor = list.IndexFromPoint(e.Location) >= 0 ? e.Location : Point.Empty;
@@ -642,13 +640,12 @@ partial class App
         next.AccessibleName = "Sonraki klip sayfası";
         pageText = Txt("", 787, 499, 53, 13, sub);
         pageText.TextAlign = ContentAlignment.TopCenter;
-        rename = Btn("Adı değiştir", 450, 494, 124, 30, () => RenameClip(Current));
-        Btn("Yenile", 582, 494, 88, 30, RefreshClips);
+        Btn("Yenile", 450, 494, 88, 30, RefreshClips);
         play = Btn("▶  Oynat", 450, 539, 87, 42,
                    () =>
                    {
                        if (Current != null)
-                           Open(Current.FullName, false);
+                           SendClip(Current);
                    });
         locate = Btn("Dosyayı göster", 545, 539, 137, 42,
                      () =>
@@ -656,8 +653,7 @@ partial class App
                          if (Current != null)
                              Open(Current.FullName, true);
                      });
-        share = Btn("Discord’a aktar", 690, 539, 186, 42, Share);
-        share.Fill = Theme.Control;
+        rename = Btn("Adı değiştir", 690, 539, 104, 42, () => RenameClip(Current));
     }
     void Saved(string file, string error)
     {

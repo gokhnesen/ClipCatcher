@@ -24,7 +24,7 @@ Oyuna girmen gerekmez. Yakalama açıksa masaüstünü de kaydedebilirsin. F12 i
 - Her başarılı kayıtta kısa bir bildirim çıkar. Özel tam ekran modundaki bazı oyunlar bildirimi örtebilir.
 - Kayıt klasörü pencerenin altındadır. Seçmediysen uygulama Videolar altında ClipCatcher klasörünü oluşturur. Klasörü Değiştir düğmesiyle seçebilirsin. Önceki klipler eski konumunda kalır.
 - Kliplerim, seçili klasördeki MP4 dosyalarını gösterir. Bir klibi seçip Oynat veya Dosyayı göster düğmesine basabilirsin. Başka bir konumdaki MP4 için İçe aktar düğmesi dosyayı kayıt klasörüne kopyalar. Dışarıdan eklenen dosyalarda Yenile düğmesini kullan.
-- **Discord’a aktar** ile kırpma ekranını aç. Başlangıcı, bitişi ve ses kanallarını seçip **Discord’a hazırla** düğmesine bas. Hazırlama sırasında FFmpeg zaman verisi varsa yüzde, aksi halde hareketli gösterge görünür. Hata olursa aynı seçimle yeniden deneyebilirsin.
+- Klibi seçip **Oynat** veya Enter tuşuna basarak ya da klibe çift tıklayarak kırpma ekranını aç. Başlangıcı, bitişi ve ses kanallarını seçip **Discord’a hazırla** düğmesine bas. Hazırlama sırasında FFmpeg zaman verisi varsa yüzde, aksi halde hareketli gösterge görünür. Hata olursa aynı seçimle yeniden deneyebilirsin. Başarılı dışa aktarma aralığı sonraki açılış için saklar. **Tam klip** orijinal aralığı seçer. Kaynak MP4 değişmez.
 - Hazır çıktı ekranında **Oynat** ve **Duraklat** ile oluşturulan MP4’ü kontrol et. Videodan veya sağ üstteki dosya ipucundan Discord sohbetine sürükle. Dosya açılışta panoya kopyalanır. **Dosyayı kopyala** veya Ctrl+C ile yeniden kopyalayıp Discord’da Ctrl+V ile ekleyebilirsin. Dosyayı ve alıcıyı kontrol ettikten sonra gönder.
 
 ![Discord için hazır klip önizlemesi](discord-ready.png)

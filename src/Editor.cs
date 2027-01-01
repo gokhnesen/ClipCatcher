@@ -56,13 +56,44 @@ partial class App
         }
     }
 
+    bool openingEditor;
+
+    static bool TrimPathMatches(SavedTrim trim, string path)
+    {
+        return trim != null && string.Equals(trim.Path, path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    SavedTrim GetSavedTrim(FileInfo file)
+    {
+        return cfg.SavedTrims.Find(trim => TrimPathMatches(trim, file.FullName) &&
+                                          trim.Length == file.Length &&
+                                          trim.ModifiedUtc == file.LastWriteTimeUtc.Ticks);
+    }
+
+    void MoveSavedTrim(FileInfo file, string destination)
+    {
+        if (file.FullName == destination) return;
+        var trim = GetSavedTrim(file);
+        int removed = cfg.SavedTrims.RemoveAll(item => TrimPathMatches(item, file.FullName) ||
+                                                     TrimPathMatches(item, destination));
+        if (trim != null)
+        {
+            trim.Path = destination;
+            cfg.SavedTrims.Add(trim);
+        }
+        if (removed > 0) Persist();
+    }
+
     async void SendClip(FileInfo file)
     {
-        if (file == null)
+        if (file == null || openingEditor)
             return;
+        openingEditor = true;
         TrimPlayback playback = null;
         try
         {
+            file.Refresh();
+            long sourceLength = file.Length, sourceModified = file.LastWriteTimeUtc.Ticks;
             string input = file.FullName;
             string probe = await Task.Run(() => MediaCommand("-i \"" + input + "\"", true));
             var match = Regex.Match(probe, @"Duration:\s*(\d+:\d+:\d+\.\d+)");
@@ -130,6 +161,10 @@ partial class App
                     new Label { Text = "Kareyi görmek için tıkla, kırpmak için uçları sürükle.", ForeColor = sub,
                                 TextAlign = ContentAlignment.TopRight, Bounds = new Rectangle(382, 318, 454, 26) };
                 var selected = new Label { ForeColor = lilac, Bounds = new Rectangle(24, 529, 382, 26) };
+                var full = new Tile { Text = "Tam klip", Fill = field, Ink = Color.White,
+                                      Bounds = new Rectangle(254, 522, 110, 34) };
+                selected.Width = 220;
+                dialog.Controls.Add(full);
                 var timeline = new TrimTimeline(input, duration.TotalSeconds, preview,
                                                 time) { Bounds = new Rectangle(24, 347, 812, 100) };
                 dialog.Controls.AddRange(new Control[] { preview, time, hint, timeline, selected,
@@ -166,7 +201,22 @@ partial class App
                     timeline.SetRange((double)start.Value, (double)end.Value, true);
                     updateLength();
                 };
-                updateLength();
+                Action<decimal, decimal> setRange = (from, to) =>
+                {
+                    updatingRange = true;
+                    start.Value = from;
+                    end.Value = to;
+                    updatingRange = false;
+                    timeline.SetRange((double)from, (double)to, false);
+                    updateLength();
+                };
+                full.Click += (sender, args) => setRange(0, max);
+                var saved = GetSavedTrim(file);
+                if (saved != null && saved.Start >= 0 && saved.End <= max &&
+                    Math.Min((double)saved.End, duration.TotalSeconds) - (double)saved.Start >= .10)
+                    setRange(saved.Start, saved.End);
+                else
+                    updateLength();
                 var playButton = new Tile { Text = "▶ Oynat", Fill = field, Ink = Color.White,
                                             Bounds = new Rectangle(24, 311, 111, 32) };
                 dialog.Controls.Add(playButton);
@@ -191,6 +241,7 @@ partial class App
                 start.TabIndex = 1;
                 end.TabIndex = 2;
                 for (int i = 0; i < tracks.Count; i++) tracks[i].Item2.TabIndex = 3 + i;
+                full.TabIndex = 3 + tracks.Count;
                 cancel.TabIndex = 0;
                 export.TabIndex = 1;
                 body.TabIndex = 0;
@@ -263,7 +314,8 @@ partial class App
                 export.Click += async (sender, args) =>
                 {
                     if (busy) return;
-                    double length = Math.Min((double)end.Value, duration.TotalSeconds) - (double)start.Value;
+                    decimal exportStart = start.Value, exportEnd = end.Value;
+                    double length = Math.Min((double)exportEnd, duration.TotalSeconds) - (double)exportStart;
                     if (length < .10)
                     {
                         statusLabel.Text = "En az 0,10 saniyelik bir bölüm seç.";
@@ -276,7 +328,7 @@ partial class App
                     string temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".part.mp4");
                     int kbps = Math.Min(16000, Math.Max(120, (int)(148000 / length) - 128));
                     string rate = kbps.ToString(CultureInfo.InvariantCulture) + "k";
-                    string command = "-n -ss " + start.Value.ToString(CultureInfo.InvariantCulture) + " -i \"" + input +
+                    string command = "-n -ss " + exportStart.ToString(CultureInfo.InvariantCulture) + " -i \"" + input +
                                      "\" -t " + length.ToString(CultureInfo.InvariantCulture) + " -map 0:v:0" +
                                      audioArgs + " -c:v libx264 -threads 2 -preset veryfast -pix_fmt yuv420p -b:v " +
                                      rate + " -maxrate " + rate + " -bufsize " + rate + " -movflags +faststart \"" +
@@ -312,6 +364,10 @@ partial class App
                                 File.Move(temporary, dest);
                             });
                             output = dest;
+                            cfg.SavedTrims.RemoveAll(trim => TrimPathMatches(trim, input));
+                            cfg.SavedTrims.Add(new SavedTrim { Path = input, Length = sourceLength,
+                                ModifiedUtc = sourceModified, Start = exportStart, End = exportEnd });
+                            Persist();
                             progressBar.UpdateProgress(100);
                         }
                         catch (Exception error)
@@ -347,6 +403,7 @@ partial class App
         }
         finally
         {
+            openingEditor = false;
             if (playback != null)
                 playback.Dispose();
         }

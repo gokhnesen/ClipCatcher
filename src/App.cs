@@ -7,8 +7,16 @@ using System.Windows.Forms;
 using System.Xml.Serialization;
 using System.Threading;
 
+public sealed class SavedTrim
+{
+    public string Path;
+    public long Length, ModifiedUtc;
+    public decimal Start, End;
+}
+
 public class Options
 {
+    public System.Collections.Generic.List<SavedTrim> SavedTrims = new System.Collections.Generic.List<SavedTrim>();
     public int Duration = 0, Rate = 0, Quality = 0, Screen = 0;
     public bool SystemAudio = true, Mic = true;
     public int Encoder;
@@ -189,11 +197,9 @@ partial class App : DarkForm
                 rect.Y += galleryOffset;
                 if (control == list || control == empty)
                     rect.Width += galleryExtra;
-                else if (control == share && galleryExtra < 0)
-                    rect.Width += galleryExtra;
                 else if (control == count && galleryExtra < 0)
                     rect.Width = Math.Max(0, rect.Width + galleryExtra);
-                else if (entry.Value.X >= Unit(675))
+                else if (entry.Value.X >= Unit(675) && control != rename)
                     rect.X += galleryExtra;
             }
             else
@@ -219,6 +225,7 @@ partial class App : DarkForm
         catch
         {
         }
+        if (cfg.SavedTrims == null) cfg.SavedTrims = new System.Collections.Generic.List<SavedTrim>();
         shortcut = cfg.Hotkey;
         screenshotShortcut = cfg.ScreenshotShortcut;
         DoubleBuffered = true;
@@ -401,7 +408,17 @@ partial class App : DarkForm
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settings));
-            using (var f = File.Create(settings)) new XmlSerializer(typeof(Options)).Serialize(f, cfg);
+            string temporary = settings + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var f = File.Create(temporary)) new XmlSerializer(typeof(Options)).Serialize(f, cfg);
+                if (File.Exists(settings)) File.Replace(temporary, settings, null);
+                else File.Move(temporary, settings);
+            }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
         }
         catch (Exception e)
         {
