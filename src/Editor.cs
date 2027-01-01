@@ -25,6 +25,37 @@ partial class App
         }
     }
 
+    static void EncodeDiscord(string command, double duration, Action<int> report)
+    {
+        var info = Replay.Info("-progress pipe:1 -nostats " + command);
+        info.RedirectStandardOutput = true;
+        using (var process = Process.Start(info))
+        {
+            var error = process.StandardError.ReadToEndAsync();
+            int last = -1;
+            string line;
+            while ((line = process.StandardOutput.ReadLine()) != null)
+            {
+                const string prefix = "out_time_us=";
+                long microseconds;
+                if (!line.StartsWith(prefix, StringComparison.Ordinal) ||
+                    !long.TryParse(line.Substring(prefix.Length), NumberStyles.Integer,
+                                   CultureInfo.InvariantCulture, out microseconds) || microseconds < 0)
+                    continue;
+                int percent = (int)Math.Min(99, microseconds / (duration * 10000));
+                if (percent > last)
+                {
+                    last = percent;
+                    report(percent);
+                }
+            }
+            process.WaitForExit();
+            string log = error.GetAwaiter().GetResult();
+            if (process.ExitCode != 0)
+                throw new IOException(string.IsNullOrWhiteSpace(log) ? "FFmpeg çıktıyı tamamlayamadı." : log.Trim());
+        }
+    }
+
     async void SendClip(FileInfo file)
     {
         if (file == null)
@@ -40,10 +71,11 @@ partial class App
                 throw new IOException("Video süresi okunamadı.");
 
             using (var dialog =
-                       new DarkForm { Text = "Discord için klibi düzenle", BackColor = bg, ForeColor = Color.White,
+                       new DarkForm { Text = "Discord için klibi düzenle", Icon = Icon, BackColor = bg,
+                                      ForeColor = Color.White,
                                       Font = Font, FormBorderStyle = FormBorderStyle.Sizable, MaximizeBox = true,
                                       MinimizeBox = true, StartPosition = FormStartPosition.CenterParent,
-                                      ClientSize = new Size(860, 658), ShowInTaskbar = true, MinimumSize = new Size(876, 570) })
+                                      ClientSize = new Size(860, 658), ShowInTaskbar = true, MinimumSize = new Size(710, 460) })
             {
                 decimal max = Math.Ceiling((decimal)duration.TotalSeconds * 100) / 100;
                 var start = new NumericUpDown { Maximum = max,           DecimalPlaces = 2,
@@ -81,6 +113,7 @@ partial class App
                 }
                 var statusLabel =
                     new Label { ForeColor = sub, AutoEllipsis = true, Bounds = new Rectangle(24, 603, 475, 42) };
+                var progressBar = new ExportProgress { Bounds = new Rectangle(24, 573, 812, 10), Visible = false };
                 var cancel = new Tile { Text = "Vazgeç", Fill = field, Ink = Color.White,
                                         Bounds = new Rectangle(533, 598, 115, 40), DialogResult = DialogResult.Cancel };
                 var export = new Tile { Text = "Discord’a hazırla", Fill = lilac, Ink = bg,
@@ -88,7 +121,7 @@ partial class App
                 dialog.Controls.AddRange(
                     new Control[] { new Label { Text = "Başlangıç (sn)", Bounds = new Rectangle(24, 457, 150, 25) },
                                     new Label { Text = "Bitiş (sn)", Bounds = new Rectangle(194, 457, 150, 25) }, start,
-                                    end, statusLabel, cancel, export });
+                                    end, statusLabel, progressBar, cancel, export });
                 var preview =
                     new PictureBox { BackColor = Color.Black, SizeMode = PictureBoxSizeMode.Zoom,
                                      Bounds = new Rectangle(24, 17, 812, 288), AccessibleName = "Video önizlemesi" };
@@ -137,11 +170,79 @@ partial class App
                 var playButton = new Tile { Text = "▶ Oynat", Fill = field, Ink = Color.White,
                                             Bounds = new Rectangle(24, 311, 111, 32) };
                 dialog.Controls.Add(playButton);
-                preview.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-                foreach (Control control in dialog.Controls)
-                    if (control != preview) control.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-                timeline.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-                export.Anchor = cancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+                var fileName = new Label { Text = file.Name, ForeColor = lilac, AutoEllipsis = true,
+                                       UseMnemonic = false, Bounds = new Rectangle(24, 14, 812, 25) };
+                var body = new Panel { AutoScroll = true, TabStop = false };
+                var footer = new Panel { BackColor = card, TabStop = false };
+                var layout = new Dictionary<Control, Rectangle>();
+                foreach (Control control in new List<Control>(System.Linq.Enumerable.Cast<Control>(dialog.Controls)))
+                {
+                    if (control == export || control == cancel || control == statusLabel || control == progressBar)
+                        footer.Controls.Add(control);
+                    else
+                    {
+                        layout.Add(control, control.Bounds);
+                        body.Controls.Add(control);
+                    }
+                }
+                body.Controls.Add(fileName);
+                dialog.Controls.AddRange(new Control[] { body, footer });
+                playButton.TabIndex = 0;
+                start.TabIndex = 1;
+                end.TabIndex = 2;
+                for (int i = 0; i < tracks.Count; i++) tracks[i].Item2.TabIndex = 3 + i;
+                cancel.TabIndex = 0;
+                export.TabIndex = 1;
+                body.TabIndex = 0;
+                footer.TabIndex = 1;
+                Action arrange = () =>
+                {
+                    int width = dialog.ClientSize.Width, height = dialog.ClientSize.Height;
+                    bool narrow = width < 810;
+                    int footerHeight = narrow ? 110 : 80;
+                    int bodyHeight = height - footerHeight;
+                    int videoHeight = Math.Max(160, bodyHeight - (narrow ? 407 : 317));
+                    int shift = videoHeight - 288 + 28;
+                    body.Bounds = new Rectangle(0, 0, width, bodyHeight);
+                    footer.Bounds = new Rectangle(0, bodyHeight, width, footerHeight);
+                    int contentHeight = 562 + shift + (narrow ? 90 : 0);
+                    body.AutoScrollMinSize = new Size(0, contentHeight);
+                    int contentWidth = body.ClientSize.Width;
+                    Point scroll = body.AutoScrollPosition;
+                    fileName.Bounds = new Rectangle(24 + scroll.X, 14 + scroll.Y, contentWidth - 48, 25);
+                    foreach (var entry in layout)
+                    {
+                        Rectangle bounds = entry.Value;
+                        if (entry.Key == preview)
+                            bounds = new Rectangle(24, 45, contentWidth - 48, videoHeight);
+                        else
+                        {
+                            bounds.Y += shift;
+                            if (entry.Key == timeline) bounds.Width = contentWidth - 48;
+                            if (entry.Key == hint)
+                            {
+                                bounds.X = 330;
+                                bounds.Width = contentWidth - 354;
+                            }
+                            if (narrow && entry.Value.X >= 435 && entry.Value.Y >= 457)
+                            {
+                                bounds.X -= 411;
+                                bounds.Y += 90;
+                            }
+                        }
+                        bounds.Offset(scroll);
+                        entry.Key.Bounds = bounds;
+                    }
+                    progressBar.Bounds = new Rectangle(24, 9, width - 48, 8);
+                    int buttonY = footerHeight - 52;
+                    cancel.Bounds = new Rectangle(width - 324, buttonY, 115, 40);
+                    export.Bounds = new Rectangle(width - 201, buttonY, 177, 40);
+                    statusLabel.Bounds = new Rectangle(24, narrow ? 22 : buttonY + 2,
+                                                       width - (narrow ? 48 : 364), 36);
+                };
+                dialog.Resize += (sender, args) => arrange();
+                arrange();
+                dialog.Load += (sender, args) => dialog.FitWorkingArea();
                 Func<string> audioOptions = () =>
                     PreviewAudio(tracks.FindAll(track => track.Item2.Checked).ConvertAll(track => track.Item1));
                 playback = new TrimPlayback(dialog, preview, timeline, playButton, statusLabel, input, audioOptions,
@@ -161,6 +262,7 @@ partial class App
                 };
                 export.Click += async (sender, args) =>
                 {
+                    if (busy) return;
                     double length = Math.Min((double)end.Value, duration.TotalSeconds) - (double)start.Value;
                     if (length < .10)
                     {
@@ -171,40 +273,69 @@ partial class App
                     string folder = Path.Combine(Path.GetDirectoryName(settings), "Discord");
                     string dest =
                         Path.Combine(folder, "Discord-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".mp4");
+                    string temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".part.mp4");
                     int kbps = Math.Min(16000, Math.Max(120, (int)(148000 / length) - 128));
                     string rate = kbps.ToString(CultureInfo.InvariantCulture) + "k";
                     string command = "-n -ss " + start.Value.ToString(CultureInfo.InvariantCulture) + " -i \"" + input +
                                      "\" -t " + length.ToString(CultureInfo.InvariantCulture) + " -map 0:v:0" +
                                      audioArgs + " -c:v libx264 -threads 2 -preset veryfast -pix_fmt yuv420p -b:v " +
                                      rate + " -maxrate " + rate + " -bufsize " + rate + " -movflags +faststart \"" +
-                                     dest + "\"";
-                    playButton.Enabled = false;
+                                     temporary + "\"";
                     busy = true;
-                    export.Enabled = cancel.Enabled = false;
+                    playback.Stop();
+                    playButton.Enabled = export.Enabled = cancel.Enabled = false;
+                    progressBar.Visible = true;
+                    progressBar.UpdateProgress(-1);
                     statusLabel.Text = "Discord kopyası hazırlanıyor…";
-                    try
+                    int reported = -1;
+                    int shown = -1;
+                    using (var progressTimer = new Timer { Interval = 100 })
                     {
-                        await Task.Run(() =>
-                                       {
-                                           Directory.CreateDirectory(folder);
-                                           MediaCommand(command, false);
-                                       });
-                        output = dest;
-                    }
-                    catch (Exception ex)
-                    {
-                        if (File.Exists(dest))
-                            File.Delete(dest);
-                        statusLabel.Text = ex.Message;
-                    }
-                    finally
-                    {
-                        busy = false;
-                        playButton.Enabled = true;
-                        export.Enabled = cancel.Enabled = true;
+                        progressTimer.Tick += (source, tick) =>
+                        {
+                            int percent = System.Threading.Volatile.Read(ref reported);
+                            progressBar.UpdateProgress(percent);
+                            if (shown != percent)
+                            {
+                                shown = percent;
+                                statusLabel.Text = "Discord kopyası hazırlanıyor… %" + percent;
+                            }
+                        };
+                        progressTimer.Start();
+                        try
+                        {
+                            await Task.Run(() =>
+                            {
+                                Directory.CreateDirectory(folder);
+                                EncodeDiscord(command, length, percent =>
+                                    System.Threading.Interlocked.Exchange(ref reported, percent));
+                                File.Move(temporary, dest);
+                            });
+                            output = dest;
+                            progressBar.UpdateProgress(100);
+                        }
+                        catch (Exception error)
+                        {
+                            try { File.Delete(temporary); }
+                            catch (IOException) { }
+                            catch (UnauthorizedAccessException) { }
+                            string detail = error.Message.Split(new[] { '\r', '\n' },
+                                                                StringSplitOptions.None)[0];
+                            statusLabel.Text = "Hazırlanamadı. Tekrar deneyebilirsin. " + detail;
+                            export.Focus();
+                        }
+                        finally
+                        {
+                            progressTimer.Stop();
+                            progressBar.Visible = false;
+                            busy = false;
+                            playButton.Enabled = export.Enabled = cancel.Enabled = true;
+                        }
                     }
                     if (output != null)
                         dialog.DialogResult = DialogResult.OK;
+                    else
+                        export.Focus();
                 };
                 if (dialog.ShowDialog(DialogParent) == DialogResult.OK && output != null)
                     ShowDiscordExport(new FileInfo(output));

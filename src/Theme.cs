@@ -13,13 +13,18 @@ class DarkForm : Form
         base.OnHandleCreated(e);
         ApplyCaption();
     }
+    public void FitWorkingArea()
+    {
+        var area = Screen.FromControl(Owner ?? this).WorkingArea;
+        Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+    }
     void ApplyCaption()
     {
         if (FormBorderStyle == FormBorderStyle.None || SystemInformation.HighContrast)
             return;
         int dark = 1, caption = ColorTranslator.ToWin32(App.bg),
-            border = ColorTranslator.ToWin32(Color.FromArgb(64, 57, 85)),
-            text = ColorTranslator.ToWin32(Color.FromArgb(232, 227, 249));
+            border = ColorTranslator.ToWin32(Theme.Border),
+            text = ColorTranslator.ToWin32(Color.WhiteSmoke);
         if (DwmSetWindowAttribute(Handle, 20, ref dark, 4) != 0)
             DwmSetWindowAttribute(Handle, 19, ref dark, 4);
         DwmSetWindowAttribute(Handle, 34, ref border, 4);
@@ -57,7 +62,7 @@ class DarkForm : Form
             win.CancelButton = cancel;
             if (action != null)
             {
-                cancel.Fill = Color.FromArgb(53, 49, 73);
+                cancel.Fill = Theme.Control;
                 cancel.Ink = Color.White;
                 win.Controls.Add(new Tile { Text = action, Fill = App.lilac, Ink = App.bg,
                                             Bounds = new Rectangle(306, h + 40, 137, 38),
@@ -81,13 +86,13 @@ sealed class DarkMenu : ContextMenuStrip
         public override Color MenuBorder
         {
             get {
-                return Color.FromArgb(66, 58, 87);
+                return Theme.Border;
             }
         }
         public override Color MenuItemSelected
         {
             get {
-                return Color.FromArgb(63, 52, 88);
+                return Theme.Selected;
             }
         }
         public override Color MenuItemBorder
@@ -114,5 +119,118 @@ sealed class GalleryScroll : VScrollBar
         base.OnHandleCreated(e);
         if (!SystemInformation.HighContrast)
             SetWindowTheme(Handle, "DarkMode_Explorer", null);
+    }
+}
+
+static class Theme
+{
+    public static readonly Color Canvas = SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(15, 19, 24);
+    public static readonly Color Recess = SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(18, 24, 30);
+    public static readonly Color Surface = SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(25, 32, 40);
+    public static readonly Color Control = SystemInformation.HighContrast ? SystemColors.Control : Color.FromArgb(41, 51, 62);
+    public static readonly Color Border = SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(57, 71, 83);
+    public static readonly Color Secondary = SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(173, 186, 198);
+    public static readonly Color Accent = SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(255, 184, 96);
+    public static readonly Color Selected = SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(73, 52, 32);
+    public static readonly Color Ready = SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(114, 223, 185);
+    public static readonly Color EnabledSwitch = SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(31, 62, 54);
+    public static readonly Color Danger = SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(255, 170, 176);
+
+    public static void Panel(Graphics g, Rectangle bounds)
+    {
+        if (bounds.Width < 4 || bounds.Height < 4)
+            return;
+        Tile.Box(g, bounds, Border, 16);
+        bounds.Inflate(-1, -1);
+        Tile.Box(g, bounds, Surface, 14);
+    }
+}
+
+sealed class DashboardViewport : Panel
+{
+    public DashboardViewport()
+    {
+        DoubleBuffered = true;
+        BackColor = Theme.Canvas;
+    }
+}
+
+sealed class DashboardSurface : Panel
+{
+    public Rectangle CaptureBounds, GalleryBounds, FooterBounds;
+    public float ScaleFactor = 1;
+    public DashboardSurface()
+    {
+        DoubleBuffered = true;
+        BackColor = Theme.Canvas;
+        TabStop = false;
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        Theme.Panel(e.Graphics, CaptureBounds);
+        Theme.Panel(e.Graphics, GalleryBounds);
+        Theme.Panel(e.Graphics, FooterBounds);
+        Brand.Camera(e.Graphics, 24 * ScaleFactor, 15 * ScaleFactor, 47 * ScaleFactor);
+        using (var rule = new Pen(Theme.Border))
+            e.Graphics.DrawLine(rule, 24 * ScaleFactor, 73 * ScaleFactor, Width - 24 * ScaleFactor, 73 * ScaleFactor);
+    }
+}
+
+sealed class ExportProgress : Control
+{
+    int percent = -1, offset;
+
+    public ExportProgress()
+    {
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+        TabStop = false;
+        AccessibleRole = AccessibleRole.ProgressBar;
+        AccessibleName = "Discord klibi hazırlama ilerlemesi";
+    }
+
+    public void UpdateProgress(int value)
+    {
+        if (percent >= 0 && percent == value) return;
+        if (percent != value)
+        {
+            percent = value;
+            AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
+        }
+        if (percent < 0)
+            offset += 12;
+        Invalidate();
+    }
+
+    protected override AccessibleObject CreateAccessibilityInstance()
+    {
+        return new ExportProgressAccessibleObject(this);
+    }
+
+    sealed class ExportProgressAccessibleObject : ControlAccessibleObject
+    {
+        readonly ExportProgress progress;
+
+        public ExportProgressAccessibleObject(ExportProgress owner) : base(owner)
+        {
+            progress = owner;
+        }
+
+        public override string Value
+        {
+            get { return progress.percent < 0 ? "Hazırlanıyor" : "%" + progress.percent; }
+        }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        Tile.Box(e.Graphics, ClientRectangle, Theme.Border, Height);
+        int segment = Math.Max(1, Width / 4);
+        int position = percent < 0 ? offset % (Width + segment) - segment : 0;
+        int end = percent < 0 ? Math.Min(Width, position + segment) : Width * percent / 100;
+        int start = Math.Max(0, position);
+        Tile.Box(e.Graphics, new Rectangle(start, 0, end - start, Height), Theme.Accent, Height);
     }
 }
