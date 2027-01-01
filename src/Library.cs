@@ -485,7 +485,7 @@ partial class App
         grid.Play = () =>
         {
             if (grid.Current != null)
-                Open(grid.Current.FullName, false);
+                SendClip(grid.Current);
         };
         actions = new[] { btn("▶  Oynat", 24, 674, 115, grid.Play),
                           btn("Adı değiştir", 149, 674, 136, () => RenameClip(grid.Current)),
@@ -495,16 +495,15 @@ partial class App
                                   if (grid.Current != null)
                                       Open(grid.Current.FullName, true);
                               }),
-                          btn("Discord’a aktar", 450, 674, 154, () => SendClip(grid.Current)),
                           btn("", 1086, 674, 38, () => RemoveClip(grid.Current)) };
         actions[0].Fill = lilac;
         actions[0].Ink = bg;
-        actions[4].TrashAction("Seçili klibi sil  •  Delete");
+        actions[3].TrashAction("Seçili klibi sil  •  Delete");
         foreach (var btnItem in actions)
             btnItem.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-        actions[4].Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+        actions[3].Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         detail = new Label { AutoEllipsis = true, ForeColor = sub, UseMnemonic = false };
-        put(detail, 630, 684, 438, 30);
+        put(detail, 456, 684, 612, 30);
         detail.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         grid.Changed = () =>
         {
@@ -540,7 +539,7 @@ partial class App
             library = null;
             grid = null;
         };
-        back.TabIndex = actions[4].TabIndex + 1;
+        back.TabIndex = actions[3].TabIndex + 1;
         sort.AccessibleName = "Klip sıralaması";
         win.Load += (s, e) => win.FitWorkingArea();
         win.Shown += (s, e) =>
@@ -622,6 +621,7 @@ partial class App
                 try
                 {
                     string dest = RenameFile(f, input.Text, cfg.Folder);
+                    MoveSavedTrim(f, dest);
                     if (favorites.Remove(f.FullName))
                     {
                         favorites.Add(dest);

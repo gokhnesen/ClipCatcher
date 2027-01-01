@@ -79,7 +79,7 @@ Press **F9** or select **Ekran görüntüsü al** from the tray menu to save a P
 
 ## Gallery and sharing
 
-**Discord’a aktar** opens the clip editor. Drag either trim handle to set the start or end. Click the thumbnail timeline to inspect a frame, or enter exact times in the seconds fields. Choose the audio sources before exporting. Play or pause the selected interval in the editor with those audio sources. While FFmpeg prepares the MP4, the editor shows a percentage when timing data is available and an animated indicator otherwise. If preparation fails, retry with the same selection. In the ready preview, use **Oynat** or **Duraklat** to check the exported file. Drag the video surface or the corner hint into Discord, or paste the copied MP4 with Ctrl+V. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
+Open a clip with **Oynat**, Enter on the selected clip, or double-click to open its trim editor. Drag either trim handle to set the start or end. Click the thumbnail timeline to inspect a frame, or enter exact times in the seconds fields. Choose the audio sources before exporting. Play or pause the selected interval in the editor with those audio sources. While FFmpeg prepares the MP4, the editor shows a percentage when timing data is available and an animated indicator otherwise. If preparation fails, retry with the same selection. A successful export remembers the selected interval for that clip and restores it the next time you open it. Use **Tam klip** to select the full original interval. The source MP4 stays intact. In the ready preview, use **Oynat** or **Duraklat** to check the exported file. Drag the video surface or the corner hint into Discord, or paste the copied MP4 with Ctrl+V. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
 
 During a temporary display interruption, ClipCatcher keeps the previous available clip until the new capture has rebuilt an equally long history. Frames missed during the interruption cannot be recovered.
 
@@ -91,10 +91,10 @@ Select a clip and use **Adı değiştir** or **F2** to rename the actual file. T
 
 ![Library with sample clips](docs/library.png)
 
-- Double-click a clip to play it. Use **Dosyayı göster** to reveal the file in Explorer.
+- Double-click a clip to open the editor and play the selected interval there. Use **Dosyayı göster** to reveal the file in Explorer.
 - **İçe aktar** copies an existing MP4 into the current library. Changing the library folder leaves earlier files in place.
 - Click the trash icon beside a clip or select a clip and press **Delete**. Review the file name, date and size and confirm to send it to the Windows Recycle Bin. This works on local fixed drives. Imported videos are copies, so deleting a copy leaves its original in place.
-- Drag a clip into a Discord conversation, or use **Discord’a aktar** to prepare the selected interval and open the ready preview. Choose the conversation, paste and review before sending. ClipCatcher never sends a message for you.
+- Drag a clip into a Discord conversation, or use **Discord için hazırla** in the editor to prepare the selected interval and open the ready preview. Choose the conversation, paste and review before sending. ClipCatcher never sends a message for you.
 
 ## Privacy
 

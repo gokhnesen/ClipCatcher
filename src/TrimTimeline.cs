@@ -53,7 +53,7 @@ sealed class TrimTimeline : Control
         };
         HandleCreated += (sender, args) =>
         {
-            Seek(0);
+            Seek(cursor);
             LoadThumbnails();
         };
     }
