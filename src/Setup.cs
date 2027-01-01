@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("ClipCatcher")]
 [assembly:System.Reflection.AssemblyProduct("ClipCatcher")]
-[assembly:System.Reflection.AssemblyVersion("1.4.11.0")]
+[assembly:System.Reflection.AssemblyVersion("1.5.0.0")]
 
 internal static class EncoderSetup
 {
@@ -83,7 +83,7 @@ internal static class EncoderSetup
             string zip = Path.Combine(temp, "download.zip"), exe = Path.Combine(temp, "ffmpeg.exe");
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(Url);
-            req.UserAgent = "ClipCatcher/1.4.11";
+            req.UserAgent = "ClipCatcher/1.5.0";
             req.Timeout = 30000;
             req.ReadWriteTimeout = 30000;
             using (stop.Register(req.Abort)) using (var resp = req.GetResponse()) using (
@@ -139,7 +139,9 @@ internal static class EncoderSetup
         {
             var title = new Label { Text = tr ? "İlk kurulum" : "First launch", Bounds = new Rectangle(22, 17, 414, 38),
                                     Font = new Font("Segoe UI", 15, FontStyle.Bold), ForeColor = App.lilac };
-            var message = new Label {
+            var message = new TextBox { ReadOnly = true, Multiline = true, WordWrap = true,
+                ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None,
+                BackColor = App.bg, ForeColor = App.sub,
                 Bounds = new Rectangle(23, 62, 420, 92),
                 Text =
                     tr ? "FFmpeg eksik. Gyan’ın GitHub sürümünden 119 MB indirilsin mi?\n\nArdından ekran, sistem sesi ve mikrofon belleğe alınacak. Sesleri uygulamadan kapatabilirsin."
@@ -149,8 +151,10 @@ internal static class EncoderSetup
             var button = new Tile { Text = tr ? "İndir ve aç" : "Download and open",
                                     Bounds = new Rectangle(236, 183, 205, 40), Fill = App.lilac, Ink = App.bg };
             var exit = new Tile { Text = tr ? "İptal" : "Cancel", Bounds = new Rectangle(23, 183, 116, 40),
-                                  Fill = Color.FromArgb(53, 49, 73), Ink = Color.White };
-            form.Controls.AddRange(new Control[] { title, message, bar, button, exit });
+                                  Fill = Theme.Control, Ink = Color.White };
+            form.Controls.AddRange(new Control[] { title, message, bar, exit, button });
+            form.ActiveControl = exit;
+            form.CancelButton = exit;
             bool busy = false;
             form.FormClosing += (s, e) =>
             {
@@ -181,6 +185,7 @@ internal static class EncoderSetup
                     if (!cancel.IsCancellationRequested)
                     {
                         title.Text = tr ? "Kurulum tamamlanamadı" : "Setup failed";
+                        button.Text = tr ? "Yeniden dene" : "Retry";
                         message.Text =
                             ex.Message + (tr ? "\nTekrar dene veya ffmpeg.exe dosyasını uygulamanın yanına koy."
                                              : "\nRetry or place ffmpeg.exe beside ClipCatcher.exe.");

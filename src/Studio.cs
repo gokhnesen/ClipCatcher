@@ -67,8 +67,27 @@ class Tile : Button
         hover = false;
         Invalidate();
     }
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
+    }
+    void PaintFocus(Graphics g)
+    {
+        if (Focused && ShowFocusCues)
+            using (var outline = new Pen(Theme.Accent, 2))
+                g.DrawRectangle(outline, Rectangle.Inflate(ClientRectangle, -3, -3));
+    }
     public static void Box(Graphics g, Rectangle rect, Color fill, int r)
     {
+        if (rect.Width <= 0 || rect.Height <= 0)
+            return;
+        r = Math.Max(1, Math.Min(r, Math.Min(rect.Width, rect.Height)));
         using (var p = new GraphicsPath()) using (var b = new SolidBrush(fill))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -88,20 +107,29 @@ class Tile : Button
         {
             bool hot = Enabled && (hover || (Focused && ShowFocusCues));
             if (hot)
-                Box(g, ClientRectangle, Color.FromArgb(88, 49, 72), 20);
+                Box(g, ClientRectangle, Color.FromArgb(77, 42, 48), 20);
             DrawBin(g, ClientRectangle,
-                    hot       ? Color.FromArgb(255, 174, 194)
-                    : Enabled ? Color.FromArgb(181, 173, 203)
-                              : Color.FromArgb(92, 86, 111));
+                    hot       ? Theme.Danger
+                    : Enabled ? Theme.Secondary
+                              : Theme.Border);
             return;
         }
-        Color f = Chosen ? Color.FromArgb(36, 65, 67) : Fill;
+        Color f = Chosen ? (Switch ? Theme.EnabledSwitch : Theme.Selected) : Fill;
         if (hover && Enabled)
             f = ControlPaint.Light(f, .14f);
-        Box(g, ClientRectangle, Enabled ? f : Color.FromArgb(48, 44, 65), 21);
+        if (Enabled && (Fill == Theme.Control || Chosen))
+        {
+            Box(g, ClientRectangle, Theme.Border, 12);
+            Box(g, Rectangle.Inflate(ClientRectangle, -1, -1), f, 10);
+        }
+        else
+            Box(g, ClientRectangle, Enabled ? f : Theme.Recess, 12);
         var bounds = ClientRectangle;
         if (Arrow || Switch)
-            bounds.Inflate(-10, 0);
+        {
+            bounds.X += 10;
+            bounds.Width -= Switch ? 55 : 34;
+        }
         if (Arrow)
         {
             int x = Width - 18, y = Height / 2;
@@ -111,13 +139,14 @@ class Tile : Button
         if (Switch)
         {
             int x = Width - 43, y = Height / 2 - 9;
-            Box(g, new Rectangle(x, y, 32, 18), Chosen ? App.mint : Color.FromArgb(112, 105, 134), 18);
+            Box(g, new Rectangle(x, y, 32, 18), Chosen ? App.mint : Theme.Border, 18);
             using (var b = new SolidBrush(Chosen ? App.bg : Color.White))
                 g.FillEllipse(b, x + (Chosen ? 16 : 3), y + 3, 12, 12);
         }
         TextRenderer.DrawText(g, Text, Font, bounds,
-                              Enabled ? (Chosen ? App.mint : Ink) : Color.FromArgb(160, 152, 184),
+                              Enabled ? (Chosen ? App.mint : Ink) : Theme.Secondary,
                               TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
+                                  TextFormatFlags.EndEllipsis |
                                   ((Arrow || Switch) ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter));
         if (Focused && ShowFocusCues)
             ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4));
@@ -174,7 +203,7 @@ class Toast : DarkForm
         ShowInTaskbar = false;
         TopMost = true;
         StartPosition = FormStartPosition.Manual;
-        BackColor = Color.FromArgb(33, 30, 48);
+        BackColor = Theme.Surface;
         ClientSize = new Size(345, 83);
         var area = Screen.FromPoint(Cursor.Position).WorkingArea;
         Location = new Point(area.Right - Width - 22, area.Bottom - Height - 22);
@@ -200,7 +229,7 @@ class Film : ListBox
 {
     public static Color RowColor(bool active)
     {
-        return active ? Color.FromArgb(68, 55, 99) : Color.FromArgb(45, 41, 64);
+        return active ? Theme.Selected : Theme.Recess;
     }
     public Bitmap[] frames = new Bitmap[4];
     public Film()
@@ -225,15 +254,22 @@ class Film : ListBox
         int h = Math.Min(110, rect.Height - 16), w = h * 16 / 9, x = w + 23;
         int center = rect.Y + (rect.Height - h) / 2;
         var r = new Rectangle(8, center, w, h);
+        if (active)
+            using (var indicator = new SolidBrush(Theme.Accent))
+                g.FillRectangle(indicator, rect.X, rect.Y + 8, 3, rect.Height - 16);
         if (frames[e.Index] != null)
             g.DrawImage(frames[e.Index], r);
         else
+        {
             g.FillRectangle(Brushes.Black, r);
+            int mark = Math.Min(42, h);
+            Brand.Camera(g, r.Left + (r.Width - mark) / 2f, r.Top + (r.Height - mark) / 2f, mark);
+        }
         var title = System.Text.RegularExpressions.Regex.IsMatch(f.Name, @"^(Klip|Clip)-\d{8}-\d{6}-\d{3}\.mp4$")
                         ? f.LastWriteTime.ToString("dd MMM yyyy   •   HH:mm:ss")
                         : Path.GetFileNameWithoutExtension(f.Name);
         TextRenderer.DrawText(g, title, Font, new Rectangle(x, center + 4, rect.Width - x - 56, h / 2),
-                              active ? App.mint : Color.White,
+                              active ? Theme.Accent : Color.White,
                               TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         TextRenderer.DrawText(g, "MP4     " + (f.Length / 1000000.0).ToString("0.00") + " MB", Font,
                               new Rectangle(x, center + 4 + h / 2, rect.Width - x - 56, h / 2), App.sub,
@@ -251,7 +287,7 @@ class Film : ListBox
 }
 partial class App
 {
-    static Color card = Color.FromArgb(33, 30, 48), field = Color.FromArgb(53, 49, 73);
+    static Color card = Theme.Surface, field = Theme.Control;
     Film list;
     readonly Tile[] remove = new Tile[4];
     Tile play, share, locate, prev, next;
@@ -390,7 +426,7 @@ partial class App
                                    Bounds = new Rectangle(24, 120, 409, 26) };
             var cancel = new Tile { Text = "Vazgeç", Fill = field, Ink = Color.White,
                                     Bounds = new Rectangle(175, 161, 112, 38), DialogResult = DialogResult.Cancel };
-            var confirm = new Tile { Text = "Klibi sil", Fill = Color.FromArgb(255, 173, 193), Ink = bg,
+            var confirm = new Tile { Text = "Klibi sil", Fill = Theme.Danger, Ink = bg,
                                      Bounds = new Rectangle(297, 161, 135, 38), DialogResult = DialogResult.OK };
             tips.SetToolTip(name, file.Name);
             tips.SetToolTip(path, file.FullName);
@@ -471,7 +507,7 @@ partial class App
             button.AccessibleName = i < files.Length ? "Sil • " + files[i].Name : "Sil";
         }
         list.Invalidate();
-        count.Text = clips.Length + " video";
+        count.Text = clips.Length + " klip";
         prev.Enabled = page > 0;
         next.Enabled = (page + 1) * 4 < clips.Length;
         pageText.Text = (page + 1) + " / " + Math.Max(1, (clips.Length + 3) / 4);
@@ -522,8 +558,8 @@ partial class App
     }
     void Gallery()
     {
-        Txt("Kliplerim", 447, 103, 113, 21, Color.White);
-        count = Txt("", 562, 110, 108, 14, sub);
+        Txt("Son klipler", 450, 104, 122, 23, Color.White);
+        count = Txt("", 574, 110, 94, 14, sub);
         Btn("İçe aktar", 679, 101, 89, 34, Import);
         var expand = Btn("Tüm klipler", 776, 101, 100, 34, ShowLibrary);
         expand.Ink = lilac;
@@ -538,6 +574,7 @@ partial class App
         }
         list = Add(new Film(), "", 450, 149, 426, 336);
         list.BackColor = card;
+        list.AccessibleName = "Son klipler";
         for (int i = 0; i < remove.Length; i++)
         {
             int row = i;
@@ -556,6 +593,11 @@ partial class App
         };
         list.KeyDown += (s, e) =>
         {
+            if (e.KeyData == Keys.Enter && Current != null)
+            {
+                e.SuppressKeyPress = true;
+                Open(Current.FullName, false);
+            }
             if (e.KeyData == Keys.F2)
             {
                 e.SuppressKeyPress = true;
@@ -596,11 +638,13 @@ partial class App
                        page++;
                        DrawPage();
                    });
+        prev.AccessibleName = "Önceki klip sayfası";
+        next.AccessibleName = "Sonraki klip sayfası";
         pageText = Txt("", 787, 499, 53, 13, sub);
         pageText.TextAlign = ContentAlignment.TopCenter;
         rename = Btn("Adı değiştir", 450, 494, 124, 30, () => RenameClip(Current));
         Btn("Yenile", 582, 494, 88, 30, RefreshClips);
-        play = Btn("Oynat", 450, 539, 87, 42,
+        play = Btn("▶  Oynat", 450, 539, 87, 42,
                    () =>
                    {
                        if (Current != null)
@@ -613,7 +657,7 @@ partial class App
                              Open(Current.FullName, true);
                      });
         share = Btn("Discord’a aktar", 690, 539, 186, 42, Share);
-        share.Fill = Color.FromArgb(96, 89, 211);
+        share.Fill = Theme.Control;
     }
     void Saved(string file, string error)
     {

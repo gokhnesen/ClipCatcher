@@ -18,10 +18,11 @@ sealed class ClipGrid : Control
     readonly Font title = new Font("Segoe UI Semibold", 17, GraphicsUnit.Pixel);
     readonly Font small = new Font("Segoe UI", 14, GraphicsUnit.Pixel);
     readonly Font star = new Font("Segoe UI Symbol", 21, GraphicsUnit.Pixel);
-    int columns = 1, cell = 340, row = 250, selected = -1;
+    int columns = 1, cell = 340, row = 250, imageHeight = 160, selected = -1;
     bool loading;
     FileInfo[] files = new FileInfo[0];
     public Action Changed, Play, ToggleStar;
+    public string EmptyMessage = "Henüz klip yok";
     public Func<FileInfo, bool> Favorite;
     public FileInfo Current
     {
@@ -33,7 +34,8 @@ sealed class ClipGrid : Control
     {
         DoubleBuffered = true;
         TabStop = true;
-        BackColor = App.bg;
+        BackColor = Theme.Recess;
+        AccessibleName = "Klip kütüphanesi";
         SetStyle(ControlStyles.Selectable | ControlStyles.ResizeRedraw, true);
         Controls.Add(scroll);
         scroll.ValueChanged += (s, e) => Invalidate();
@@ -51,9 +53,10 @@ sealed class ClipGrid : Control
     void Fit()
     {
         int width = Math.Max(1, ClientSize.Width - scroll.Width - 14);
-        columns = Math.Max(1, width / 330);
+        columns = Math.Max(1, width / 300);
         cell = width / columns;
-        row = Math.Max(120, (cell - 16) * 9 / 16 + 90);
+        imageHeight = Math.Max(32, Math.Min((cell - 16) * 9 / 16, Math.Max(94, Height - 90)));
+        row = imageHeight + 90;
         scroll.LargeChange = Math.Max(1, Height);
         scroll.SmallChange = row / 3;
         scroll.Maximum = Math.Max(0, ((files.Length + columns - 1) / columns) * row - 1);
@@ -122,6 +125,10 @@ sealed class ClipGrid : Control
         case Keys.End:
             n = files.Length - 1;
             break;
+        case Keys.Space:
+            if (Current != null) ToggleStar();
+            e.SuppressKeyPress = true;
+            return;
         case Keys.Enter:
             if (Current != null)
                 Play();
@@ -207,13 +214,27 @@ sealed class ClipGrid : Control
         loading = false;
         Invalidate();
     }
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
         if (files.Length == 0)
         {
-            TextRenderer.DrawText(g, "Bu görünümde klip yok", title, ClientRectangle, App.sub,
+            Brand.Camera(g, Width / 2f - 28, Height / 2f - 57, 56);
+            TextRenderer.DrawText(g, EmptyMessage, title, new Rectangle(12, Height / 2 + 10, Width - 24, 44), App.sub,
                                   TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (Focused && ShowFocusCues)
+                using (var outline = new Pen(Theme.Accent))
+                    g.DrawRectangle(outline, Rectangle.Inflate(ClientRectangle, -2, -2));
             return;
         }
         var flags = TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter |
@@ -225,10 +246,15 @@ sealed class ClipGrid : Control
                 break;
             var f = files[i];
             bool chosen = i == selected;
-            int width = cell - 16, h = width * 9 / 16;
+            int width = cell - 16, h = imageHeight;
             Tile.Box(g, new Rectangle(x, y, width, h + 76),
-                     chosen ? Color.FromArgb(70, 55, 104) : Color.FromArgb(38, 34, 55), 20);
+                     chosen ? Theme.Selected : Theme.Surface, 14);
             var rect = new Rectangle(x + 3, y + 3, width - 6, h - 3);
+            using (var background = new SolidBrush(Theme.Recess))
+                g.FillRectangle(background, rect);
+            if (chosen)
+                using (var indicator = new SolidBrush(Theme.Accent))
+                    g.FillRectangle(indicator, x, y + h + 9, 3, 56);
             string key = CacheKey(f);
             Bitmap img;
             if (memory.TryGetValue(key, out img))
@@ -236,7 +262,12 @@ sealed class ClipGrid : Control
                 lru.Remove(key);
                 lru.Add(key);
                 if (img != null)
-                    g.DrawImage(img, rect);
+                {
+                    int imageWidth = Math.Min(rect.Width, rect.Height * 16 / 9);
+                    int shownHeight = Math.Min(rect.Height, imageWidth * 9 / 16);
+                    g.DrawImage(img, rect.X + (rect.Width - imageWidth) / 2, rect.Y + (rect.Height - shownHeight) / 2,
+                                imageWidth, shownHeight);
+                }
                 else
                     Brand.Camera(g, x + width / 2 - 28, y + h / 2 - 28, 56);
             }
@@ -255,6 +286,9 @@ sealed class ClipGrid : Control
                                   small, new Rectangle(x + 12, y + h + 35, width - 24, 26), App.sub, flags);
             var button = new Rectangle(x + width - 46, y + 12, 34, 34);
             Tile.Box(g, button, App.bg, 26);
+            if (chosen && Focused && ShowFocusCues)
+                using (var outline = new Pen(Theme.Accent, 2))
+                    g.DrawRectangle(outline, x + 1, y + 1, width - 2, h + 73);
             bool fav = Favorite(f);
             TextRenderer.DrawText(g, fav ? "★" : "☆", star, button, fav ? Color.Gold : Color.White,
                                   TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -282,7 +316,7 @@ partial class App
     ClipGrid grid;
     TextBox search;
     Picker sort;
-    Tile favOnly, rename;
+    Tile favOnly, rename, clearFilters;
     Label totalLabel, detail;
     Tile[] actions;
     HashSet<string> favorites = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -337,6 +371,9 @@ partial class App
             items = items.OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase);
         var result = items.ToArray();
         totalLabel.Text = result.Length + " / " + clips.Length + " klip";
+        grid.EmptyMessage = clips.Length == 0 ? "Henüz klip yok" :
+                            q.Length > 0 ? "Aramana uygun klip bulunamadı" : "Henüz favori klip yok";
+        clearFilters.Visible = result.Length == 0 && clips.Length > 0;
         grid.SetItems(result, focus);
     }
     void LibrarySync()
@@ -366,7 +403,7 @@ partial class App
                                  ForeColor = Color.White,
                                  Font = Font,
                                  StartPosition = FormStartPosition.CenterScreen,
-                                 MinimumSize = new Size(910, 570),
+                                 MinimumSize = new Size(710, 460),
                                  ClientSize = new Size(1160, 740),
                                  KeyPreview = true };
         library = win;
@@ -382,17 +419,31 @@ partial class App
             put(b, x, y, w, 38);
             return b;
         };
-        var header = new Label { Text = "Kliplerim", Font = new Font("Segoe UI Semibold", 25, GraphicsUnit.Pixel) };
-        put(header, 24, 20, 140, 42);
+        var header = new Label { Text = "Kliplerim", Font = new Font("Segoe UI Semibold", 28, GraphicsUnit.Pixel) };
+        put(header, 78, 19, 140, 42);
+        win.Paint += (s, e) =>
+        {
+            Brand.Camera(e.Graphics, 24, 14, 40);
+            using (var rule = new Pen(Theme.Border))
+                e.Graphics.DrawLine(rule, 24, 122, win.ClientSize.Width - 24, 122);
+        };
+        win.Resize += (s, e) => win.Invalidate();
         totalLabel = new Label { ForeColor = lilac };
-        put(totalLabel, 162, 30, 175, 28);
+        put(totalLabel, 230, 28, 175, 28);
         var searchBox = new Panel { BackColor = field };
         put(searchBox, 24, 75, 328, 38);
         search = new TextBox { BackColor = field, ForeColor = Color.White, BorderStyle = BorderStyle.None,
                                AccessibleName = "Klip adı veya tarih ara" };
         searchBox.Controls.Add(search);
         search.SetBounds(11, 8, 306, 26);
-        search.HandleCreated += (s, e) => SendMessage(search.Handle, 0x1501, new IntPtr(1), "Klip adı veya tarih ara…");
+        put(new Label { Text = "Klip adı veya tarih", ForeColor = sub }, 24, 55, 205, 19);
+        searchBox.Paint += (s, e) =>
+        {
+            using (var pen = new Pen(search.Focused ? lilac : Theme.Border))
+                e.Graphics.DrawRectangle(pen, 0, 0, searchBox.Width - 1, searchBox.Height - 1);
+        };
+        search.GotFocus += (s, e) => searchBox.Invalidate();
+        search.LostFocus += (s, e) => searchBox.Invalidate();
         favOnly = btn("★   Favoriler", 364, 75, 140,
                       () =>
                       {
@@ -404,9 +455,28 @@ partial class App
         sort = new Picker(new[] { "En yeni önce", "En eski önce", "Ada göre" }, 0,
                           () => Filter(null)) { BackColor = bg, Fill = field, Ink = Color.White };
         put(sort, 516, 75, 170, 38);
-        btn("Yenile", 698, 75, 92, RefreshClips);
+        var import = btn("İçe aktar", 698, 75, 100, Import);
+        var refresh = btn("Yenile", 810, 75, 92, RefreshClips);
+        win.Resize += (s, e) =>
+        {
+            int inputWidth = Math.Min(328, win.ClientSize.Width - 610);
+            searchBox.Width = inputWidth;
+            search.Width = inputWidth - 22;
+            favOnly.Left = searchBox.Right + 12;
+            sort.Left = favOnly.Right + 12;
+            import.Left = sort.Right + 8;
+            refresh.Left = import.Right + 8;
+        };
         var back = btn("Kapat", 1032, 19, 96, win.Close);
         back.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        clearFilters = btn("Filtreleri temizle", 416, 19, 151, () =>
+        {
+            favOnly.Chosen = false;
+            favOnly.Invalidate();
+            search.Clear();
+            Filter(null);
+            search.Focus();
+        });
         grid = new ClipGrid();
         put(grid, 24, 136, 1120, 516);
         grid.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top | AnchorStyles.Bottom;
@@ -429,7 +499,6 @@ partial class App
                           btn("", 1086, 674, 38, () => RemoveClip(grid.Current)) };
         actions[0].Fill = lilac;
         actions[0].Ink = bg;
-        actions[3].Fill = Color.FromArgb(96, 89, 211);
         actions[4].TrashAction("Seçili klibi sil  •  Delete");
         foreach (var btnItem in actions)
             btnItem.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
@@ -471,6 +540,9 @@ partial class App
             library = null;
             grid = null;
         };
+        back.TabIndex = actions[4].TabIndex + 1;
+        sort.AccessibleName = "Klip sıralaması";
+        win.Load += (s, e) => win.FitWorkingArea();
         win.Shown += (s, e) =>
         {
             RefreshClips();
@@ -478,9 +550,6 @@ partial class App
         };
         win.Show(this);
     }
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    static extern IntPtr SendMessage(IntPtr window, int msg, IntPtr w, string text);
-
     internal static string RenameFile(FileInfo file, string input, string directory)
     {
         string name = input.Trim();
@@ -542,7 +611,8 @@ partial class App
             win.Controls.AddRange(new Control[] { label, line, error, ok, cancel });
             win.AcceptButton = ok;
             win.CancelButton = cancel;
-            win.Shown += (s, e) =>
+            win.Load += (s, e) => win.FitWorkingArea();
+        win.Shown += (s, e) =>
             {
                 input.Focus();
                 input.SelectAll();

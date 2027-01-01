@@ -41,7 +41,8 @@ sealed class TrimPlayback : IDisposable
                                    ScrubbingEnabled = true };
         host = new ElementHost { Bounds = still.Bounds, BackColor = System.Drawing.Color.Black, Child = media,
                                  Visible = false };
-        owner.Controls.Add(host);
+        still.Parent.Controls.Add(host);
+        host.TabStop = false;
         host.BringToFront();
         still.SizeChanged += (sender, args) => host.Bounds = still.Bounds;
         still.LocationChanged += (sender, args) => host.Bounds = still.Bounds;

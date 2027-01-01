@@ -227,7 +227,7 @@ sealed class TrimTimeline : Control
         Graphics g = e.Graphics;
         const int top = 10, height = 56;
         int a = X(start), b = X(end), right = X(duration);
-        using (var track = new SolidBrush(Color.FromArgb(53, 49, 73))) using (
+        using (var track = new SolidBrush(Theme.Control)) using (
             var shade = new SolidBrush(Color.FromArgb(
                 175, App.bg))) using (var outline =
                                           new Pen(App.lilac,

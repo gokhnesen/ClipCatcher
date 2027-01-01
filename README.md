@@ -8,7 +8,7 @@ Press **F12** to save the last **30 or 60 seconds** of your desktop as an MP4. C
 
 [Turkish guide](docs/guide-tr.md) · [Build from source](#build-from-source) · [Privacy](#privacy)
 
-![ClipCatcher with a full 30-second buffer and sample clips, using an example save path](docs/preview.png)
+![ClipCatcher capture settings and recent clips](docs/preview.png)
 
 ## Quick start
 
@@ -79,11 +79,13 @@ Press **F9** or select **Ekran görüntüsü al** from the tray menu to save a P
 
 ## Gallery and sharing
 
-**Discord’a aktar** opens the clip editor. Drag either trim handle to set the start or end. Click the thumbnail timeline to inspect a frame, or enter exact times in the seconds fields. Choose the audio sources before exporting. Play or pause the selected interval in the editor with those audio sources. The app opens a preview window for the exported MP4. Drag its file card into Discord or paste the copied file with Ctrl+V. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
+**Discord’a aktar** opens the clip editor. Drag either trim handle to set the start or end. Click the thumbnail timeline to inspect a frame, or enter exact times in the seconds fields. Choose the audio sources before exporting. Play or pause the selected interval in the editor with those audio sources. While FFmpeg prepares the MP4, the editor shows a percentage when timing data is available and an animated indicator otherwise. If preparation fails, retry with the same selection. In the ready preview, use **Oynat** or **Duraklat** to check the exported file. Drag the video surface or the corner hint into Discord, or paste the copied MP4 with Ctrl+V. Newly recorded clips carry separate system and microphone tracks when both are enabled. Older clips with one mixed track have one audio switch.
 
 During a temporary display interruption, ClipCatcher keeps the previous available clip until the new capture has rebuilt an equally long history. Frames missed during the interruption cannot be recovered.
 
-Open **Tüm klipler** for a maximized, scrollable view of the current folder. Use **Ctrl+F** to search names or dates, sort by name or date, and click a star to save a favorite. **Favoriler** filters the view. Only visible thumbnails are loaded into a bounded cache.
+![Ready Discord output with its video, drag hint, playback and copy controls](docs/discord-ready.png)
+
+Open **Tüm klipler** for a resizable, scrollable view of the current folder. In a narrow main window, capture settings, recent clips and the recording folder stack vertically. Use **Ctrl+F** to search names or dates, sort by name or date, and click a star to save a favorite. **Favoriler** filters the view. Only visible thumbnails are loaded into a bounded cache.
 
 Select a clip and use **Adı değiştir** or **F2** to rename the actual file. The app keeps its MP4 extension and refuses to overwrite another clip. Favorite paths are stored locally in `%LOCALAPPDATA%\ClipCatcher\favorites.txt`.
 
@@ -92,7 +94,7 @@ Select a clip and use **Adı değiştir** or **F2** to rename the actual file. T
 - Double-click a clip to play it. Use **Dosyayı göster** to reveal the file in Explorer.
 - **İçe aktar** copies an existing MP4 into the current library. Changing the library folder leaves earlier files in place.
 - Click the trash icon beside a clip or select a clip and press **Delete**. Review the file name, date and size and confirm to send it to the Windows Recycle Bin. This works on local fixed drives. Imported videos are copies, so deleting a copy leaves its original in place.
-- Drag a clip into a Discord conversation, or use **Discord’a aktar** to copy a file reference to the clipboard and bring Discord forward. Choose the conversation, paste and review before sending. ClipCatcher never sends a message for you.
+- Drag a clip into a Discord conversation, or use **Discord’a aktar** to prepare the selected interval and open the ready preview. Choose the conversation, paste and review before sending. ClipCatcher never sends a message for you.
 
 ## Privacy
 

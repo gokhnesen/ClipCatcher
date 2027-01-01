@@ -24,8 +24,8 @@ partial class App : DarkForm
     static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
-    public static Color bg = Color.FromArgb(20, 18, 31), mint = Color.FromArgb(124, 235, 206),
-                        sub = Color.FromArgb(191, 184, 215), lilac = Color.FromArgb(197, 174, 255);
+    public static Color bg = Theme.Canvas, mint = Theme.Ready,
+                        sub = Theme.Secondary, lilac = Theme.Accent;
     static string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                           "ClipCatcher", "settings.xml");
     Options cfg = new Options();
@@ -54,8 +54,8 @@ partial class App : DarkForm
         c.Text = title;
         c.SetBounds(x, y, w, h);
         c.ForeColor = Color.WhiteSmoke;
-        c.BackColor = y >= 84 && y < 606 ? card : bg;
-        Controls.Add(c);
+        c.BackColor = y >= 84 ? card : bg;
+        dashboard.Controls.Add(c);
         return c;
     }
     Label Txt(string text, int x, int y, int w, int size, Color color)
@@ -82,7 +82,8 @@ partial class App : DarkForm
                                  Hint();
                                  ApplySettings();
                              }) { Fill = field, Ink = Color.WhiteSmoke };
-        return Add(box, box.Text, x, y + 25, w, 39);
+        box.AccessibleName = name;
+        return Add(box, box.Text, x, y + 25, w, 36);
     }
     Tile Source(string label, int x, bool on)
     {
@@ -93,7 +94,7 @@ partial class App : DarkForm
             b.Switch = true;
             b.Invalidate();
         };
-        b = Btn("", x, 357, 165, 39,
+        b = Btn("", x, 504, 165, 36,
                 () =>
                 {
                     b.Chosen = !b.Chosen;
@@ -116,63 +117,94 @@ partial class App : DarkForm
     }
     readonly System.Collections.Generic.Dictionary<Control, Rectangle> dashboardLayout =
         new System.Collections.Generic.Dictionary<Control, Rectangle>();
-    Size dashboardSize = new Size(924, 726);
+    readonly DashboardViewport viewport = new DashboardViewport { Dock = DockStyle.Fill, AutoScroll = true };
+    readonly DashboardSurface dashboard = new DashboardSurface();
+    float dashboardScale = 1;
+    int Unit(int value)
+    {
+        return (int)Math.Round(value * dashboardScale);
+    }
 
     void LayoutDashboard()
     {
-        if (dashboardLayout.Count == 0 || WindowState == FormWindowState.Minimized) return;
-        int extraWidth = ClientSize.Width - dashboardSize.Width;
-        int extraHeight = ClientSize.Height - dashboardSize.Height;
-        SuspendLayout();
+        if (dashboardLayout.Count == 0 || WindowState == FormWindowState.Minimized)
+            return;
+        bool stacked = viewport.Width < Unit(860);
+        int height = Unit(stacked ? 1280 : 726);
+        int width = viewport.Width - (viewport.Height < height ? SystemInformation.VerticalScrollBarWidth : 0);
+        int extraWidth = width - Unit(924);
+        int galleryShift = stacked ? Unit(402) : 0;
+        int galleryExtra = extraWidth + galleryShift;
+        int galleryTop = stacked ? Unit(616) : Unit(84);
+        int galleryOffset = galleryTop - Unit(84);
+        int footerOffset = stacked ? Unit(544) : 0;
+        int captureOffset = stacked ? Math.Max(0, (width - Unit(430)) / 2) : 0;
+
+        dashboard.SuspendLayout();
+        dashboard.Size = new Size(width, height);
+        dashboard.CaptureBounds = new Rectangle(Unit(24), Unit(84),
+            stacked ? width - Unit(48) : Unit(382), Unit(520));
+        dashboard.GalleryBounds = new Rectangle(Unit(426) - galleryShift, galleryTop,
+            Unit(474) + galleryExtra, Unit(520));
+        dashboard.FooterBounds = new Rectangle(Unit(24), Unit(612) + footerOffset,
+            width - Unit(48), Unit(stacked ? 118 : 108));
+
         foreach (var entry in dashboardLayout)
         {
             var control = entry.Key;
             var rect = entry.Value;
-            if (control == list || control == empty)
+            if (rect.Y < Unit(84))
             {
-                rect.Width += extraWidth;
-                rect.Height += extraHeight;
+                if (control == status)
+                {
+                    rect.X = stacked ? Unit(298) : rect.X;
+                    rect.Width = width - rect.X - Unit(28);
+                    rect.Height = Unit(48);
+                    rect.Y = Unit(15);
+                }
+                else if (stacked)
+                    rect.Width = Math.Min(rect.Width, Unit(214));
             }
-            else if (Array.IndexOf(remove, control) >= 0)
+            else if (rect.Y >= Unit(612))
             {
-                rect.X += extraWidth;
-                int row = Array.IndexOf(remove, control);
-                int rowHeight = (dashboardLayout[list].Height + extraHeight) / 4;
-                rect.Y = dashboardLayout[list].Top + row * rowHeight + (rowHeight - rect.Height) / 2;
+                rect.Y += footerOffset;
+                if (rect.X >= Unit(640))
+                {
+                    rect.X += extraWidth;
+                    if (stacked && rect.Y >= Unit(1200))
+                        rect.Y += Unit(9);
+                }
+                else if (control == pathBox)
+                    rect.Width = stacked ? width - Unit(84) : rect.Width + extraWidth;
+                else if (control == note)
+                    rect.Width += extraWidth;
+                if (stacked && control == note)
+                    rect.Y += Unit(9);
+                if (stacked && control == pathBox)
+                    rect.Y += Unit(9);
             }
-            else if (rect.Y >= 610)
+            else if (rect.X >= Unit(425))
             {
-                rect.Y += extraHeight;
-                if (rect.X >= 640) rect.X += extraWidth;
-                else if (control == pathBox || control == note) rect.Width += extraWidth;
+                rect.X -= galleryShift;
+                rect.Y += galleryOffset;
+                if (control == list || control == empty)
+                    rect.Width += galleryExtra;
+                else if (control == share && galleryExtra < 0)
+                    rect.Width += galleryExtra;
+                else if (control == count && galleryExtra < 0)
+                    rect.Width = Math.Max(0, rect.Width + galleryExtra);
+                else if (entry.Value.X >= Unit(675))
+                    rect.X += galleryExtra;
             }
-            else if (rect.X >= 425)
-            {
-                if (rect.Y >= 490) rect.Y += extraHeight;
-                if (rect.X >= 675 || control == status) rect.X += extraWidth;
-            }
-            else if (extraHeight < 0 && rect.Y >= 145)
-            {
-                rect.Y += (int)(extraHeight * (rect.Y - 145) / 435.0);
-            }
+            else
+                rect.X += captureOffset;
             control.Bounds = rect;
         }
-        list.ItemHeight = Math.Max(1, list.Height / 4);
-        ResumeLayout(false);
-        Invalidate();
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        float z = dashboardSize.Width / 924f;
-        float width = ClientSize.Width / z, height = ClientSize.Height / z;
-        e.Graphics.ScaleTransform(z, z);
-        Tile.Box(e.Graphics, new Rectangle(24, 84, 382, (int)Math.Min(520, height - 206)), card, 30);
-        Tile.Box(e.Graphics, new Rectangle(426, 84, (int)width - 450, (int)height - 206), card, 30);
-        Brand.Camera(e.Graphics, 24, 15, 52);
-        using (var pen = new Pen(Color.FromArgb(58, 51, 78)))
-            e.Graphics.DrawLine(pen, 25, height - 49, width - 25, height - 49);
+        list.ItemHeight = list.Height / 4;
+        dashboard.ResumeLayout(false);
+        viewport.AutoScrollMinSize = new Size(0, height);
+        viewport.PerformLayout();
+        dashboard.Invalidate();
     }
 
     App()
@@ -197,21 +229,19 @@ partial class App : DarkForm
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(924, 726);
         FormBorderStyle = FormBorderStyle.Sizable;
-        MinimumSize = new Size(940, 682);
+        MinimumSize = new Size(510, 420);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Txt("ClipCatcher", 84, 21, 180, 28, Color.White);
-        encoder = new Picker(VideoEncoder.Labels, cfg.Encoder,
-                             () =>
-                             {
-                                 candidate = 0;
-                                 ApplySettings();
-                             }) { Fill = field, Ink = lilac };
-        Add(encoder, encoder.Text, 263, 24, 232, 38);
-        status = Txt("●   Beklemede", 633, 30, 263, 16, mint);
-        status.TextAlign = ContentAlignment.TopRight;
-        Txt("Anında klip", 44, 103, 182, 21, Color.White);
-        key = Btn(KeyName(), 254, 102, 130, 34,
+        viewport.Controls.Add(dashboard);
+        Controls.Add(viewport);
+        Txt("ClipCatcher", 80, 15, 220, 28, Color.White).Height = 35;
+        var trayHint = Txt("Tepside yakalama sürer.", 82, 51, 298, 13, sub);
+        status = Txt("●   Beklemede", 419, 25, 477, 15, mint);
+        status.TextAlign = ContentAlignment.MiddleRight;
+        status.BackColor = bg;
+        status.AccessibleName = "Yakalama durumu";
+        Txt("Yakalama", 46, 106, 182, 23, Color.White);
+        key = Btn(KeyName(), 244, 106, 140, 34,
                   () =>
                   {
                       if (bound)
@@ -223,41 +253,56 @@ partial class App : DarkForm
                       key.Text = "Tuşa bas…";
                   });
         key.Ink = lilac;
-        key.Fill = Color.FromArgb(65, 51, 94);
+        key.Fill = Theme.Selected;
         key.Font = new Font("Segoe UI Semibold", 16, GraphicsUnit.Pixel);
         var tip = new ToolTip();
+        Disposed += (s, e) => tip.Dispose();
+        key.AccessibleDescription = "Klip kısayolunu değiştirmek için Enter tuşuna bas.";
         tip.SetToolTip(key, "Klip kısayolunu değiştirmek için tıkla");
-        duration = Choice("Klip süresi", 46, 154, 165, cfg.Duration, "30 saniye", "60 saniye");
-        rate = Choice("Kare hızı", 219, 154, 165, cfg.Rate, "30 FPS", "60 FPS");
-        quality = Choice("Kalite", 46, 235, 183, cfg.Quality, "Discord • 20 MB", "Küçük • 10 MB", "Yüksek • 12 Mbps");
-        string[] monitors = new string[Screen.AllScreens.Length];
-        for (int i = 0; i < monitors.Length; i++)
-            monitors[i] = "Ekran " + (i + 1);
-        screen = Choice("Tam ekran", 237, 235, 147, cfg.Screen, monitors);
-        choices = VideoEncoder.Candidates(encoder.SelectedIndex, screen.SelectedIndex);
-        Txt("Ses kaynakları", 46, 330, 300, 14, sub);
-        sys = Source("Sistem sesi", 46, cfg.SystemAudio);
-        mic = Source("Mikrofon", 219, cfg.Mic);
-        tip.SetToolTip(sys, "Varsayılan çıkıştaki oyun, Discord ve diğer sesler");
-        info = Txt("", 45, 421, 339, 14, lilac);
-        Hint();
-        var line = Add(new Panel(), "", 46, 454, 338, 7);
-        line.BackColor = field;
-        bar = new Panel() { BackColor = mint, Dock = DockStyle.Left, Width = 0 };
-        line.Controls.Add(bar);
-        Txt("Ekran görüntüsü", 46, 481, 156, 14, sub);
-        screenshotKey = Btn("F9", 209, 475, 175, 32, EditScreenshotShortcut);
-        screenshotKey.LostFocus += (sender, args) => EndScreenshotEdit();
-        Txt("Pencereyi kapatsan da kayıt devam eder.", 45, 510, 340, 14, sub);
-        save = Btn("Klip kaydet", 46, 539, 338, 42, Save);
+        tip.SetToolTip(trayHint, trayHint.Text);
+        save = Btn("Klip kaydet", 46, 151, 338, 44, Save);
         save.Fill = lilac;
         save.Ink = bg;
         save.Font = new Font("Segoe UI Semibold", 16, GraphicsUnit.Pixel);
         save.Enabled = false;
-        Txt("Kayıt klasörü", 24, 619, 240, 14, sub);
-        pathBox = Add(new TextBox() { ReadOnly = true, BorderStyle = BorderStyle.None }, "", 26, 647, 607, 30);
-        Btn("Değiştir", 646, 628, 112, 40, ChooseFolder);
-        Btn("Klasörü aç", 768, 628, 132, 40,
+        Btn("Ekran görüntüsü al", 46, 203, 230, 36, TakeScreenshot);
+        screenshotKey = Btn("F9", 284, 203, 100, 36, EditScreenshotShortcut);
+        screenshotKey.AccessibleName = "Ekran görüntüsü kısayolunu değiştir";
+        screenshotKey.LostFocus += (sender, args) => EndScreenshotEdit();
+        duration = Choice("Klip süresi", 46, 253, 165, cfg.Duration, "30 saniye", "60 saniye");
+        rate = Choice("Kare hızı", 219, 253, 165, cfg.Rate, "30 FPS", "60 FPS");
+        quality = Choice("Kalite", 46, 328, 183, cfg.Quality, "Discord • 20 MB", "Küçük • 10 MB", "Yüksek • 12 Mbps");
+        string[] monitors = new string[Screen.AllScreens.Length];
+        for (int i = 0; i < monitors.Length; i++)
+            monitors[i] = "Ekran " + (i + 1);
+        screen = Choice("Ekran", 237, 328, 147, cfg.Screen, monitors);
+        Txt("Kodlayıcı", 46, 404, 338, 14, sub);
+        encoder = new Picker(VideoEncoder.Labels, cfg.Encoder,
+                             () =>
+                             {
+                                 candidate = 0;
+                                 ApplySettings();
+                             }) { Fill = field, Ink = lilac };
+        Add(encoder, encoder.Text, 46, 429, 338, 36);
+        encoder.AccessibleName = "Kodlayıcı";
+        choices = VideoEncoder.Candidates(encoder.SelectedIndex, screen.SelectedIndex);
+        Txt("Ses kaynakları", 46, 477, 300, 14, sub);
+        sys = Source("Sistem sesi", 46, cfg.SystemAudio);
+        mic = Source("Mikrofon", 219, cfg.Mic);
+        tip.SetToolTip(sys, "Varsayılan çıkıştaki oyun, Discord ve diğer sesler");
+        info = Txt("", 46, 552, 338, 14, sub);
+        Hint();
+        var line = Add(new Panel(), "", 46, 143, 338, 4);
+        line.BackColor = field;
+        bar = new Panel() { BackColor = mint, Dock = DockStyle.Left, Width = 0 };
+        line.Controls.Add(bar);
+        Gallery();
+        Txt("Kayıt klasörü", 42, 620, 240, 14, sub);
+        pathBox = Add(new TextBox() { ReadOnly = true, BorderStyle = BorderStyle.None }, "", 42, 647, 580, 26);
+        pathBox.BackColor = Theme.Recess;
+        pathBox.AccessibleName = "Kayıt klasörünün yolu";
+        Btn("Değiştir", 640, 629, 112, 38, ChooseFolder);
+        Btn("Klasörü aç", 762, 629, 120, 38,
             () =>
             {
                 try
@@ -270,21 +315,22 @@ partial class App : DarkForm
                     Tell(e.Message);
                 }
             });
-        note = Txt("", 24, 685, 695, 14, mint);
-        var manage = Btn("Uygulamayı kaldır…", 728, 681, 168, 33, Uninstall);
+        note = Txt("", 42, 683, 653, 14, mint);
+        var manage = Btn("Uygulamayı kaldır…", 706, 677, 176, 33, Uninstall);
         manage.Ink = sub;
-        Gallery();
         Load += (s, e) =>
         {
-            dashboardSize = ClientSize;
-            foreach (Control control in Controls) dashboardLayout[control] = control.Bounds;
-            SizeChanged += (sender, args) => LayoutDashboard();
+            dashboardScale = save.Width / 338f;
+            dashboard.ScaleFactor = dashboardScale;
+            foreach (Control control in dashboard.Controls) dashboardLayout[control] = control.Bounds;
+            FitWorkingArea();
+            viewport.SizeChanged += (sender, args) => LayoutDashboard();
+            LayoutDashboard();
         };
         Shown += (s, e) =>
         {
             RefreshClips();
-            ActiveControl = pathBox;
-            pathBox.Select(0, 0);
+            key.Select();
             Persist();
             BindShortcut();
             BindScreenshot();
